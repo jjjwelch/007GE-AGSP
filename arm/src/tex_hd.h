@@ -7,15 +7,10 @@
 uint32_t tex_crc(const uint8_t *s, int siz, int w, int h, int stride, int turned);
 uint32_t tex_crc_palette(const uint8_t *s, int siz, int w, int h, int stride, const uint8_t *tlut);
 
-/* ---- the finer pictures themselves: ge007hd.dat, if it is there. A picture is read by a thread of its own, and is there some pictures later. */
+/* ---- the finer pictures themselves (tools/arm/hdpack.py makes their file). The file lies in the memory as it is: mapped, and read through once by a
+ * thread of its own, so a picture is there at once. */
 enum { HD_ETC1, HD_4444, HD_5551, HD_LA88, HD_ROW8 };
-typedef struct HdGot { int32_t tex; uint32_t serial; uint16_t w, h; uint8_t kind, levels; uint32_t bytes; void *data; } HdGot;
+typedef struct HdPic { uint32_t format, type; uint16_t w, h; uint8_t kind, levels; uint32_t bytes; const void *data; } HdPic;     /* format, type: OpenGL's */
 int hd_open(const char *file);                          /* how many there are */
-int hd_find(uint32_t crc, int fmt, int siz);            /* its number, or -1 */
-void hd_want(int number, int32_t tex, uint32_t serial); /* tex, serial: who it is for */
-int hd_got(HdGot *g);                                   /* one that has come (its data is the caller's) */
-/* the gun barrel's picture: 440 x 299 greys, which the pack has line by line; HD_BARREL_W x HD_BARREL_H once all of it is there */
-#define HD_BARREL_W 1024
-#define HD_BARREL_H 598
-const uint8_t *hd_barrel(const uint8_t *grey);
+int hd_find(uint32_t crc, int fmt, int siz, HdPic *p);  /* whether there is one */
 #endif

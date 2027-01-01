@@ -107,7 +107,7 @@ typedef struct Tex {
     uint32_t sum, palSum, checked;      /* what the texels and the palette added up to; the picture that was last looked at */
     int32_t gpu;                        /* its number for the graphics chip */
     uint32_t used;                      /* the last picture that drew with it */
-    uint32_t serial;                    /* which making of it this is (a finer picture comes later) */
+    uint8_t over;                       /* it goes on over its edge by the chip's own repeating after all: 1 across, 2 down (a finer picture) */
     float iu, iv;                       /* a texel -> 0..1 */
 } Tex;
 static Tex sTex[TEX_MAX];
@@ -121,7 +121,7 @@ static struct { int32_t tex; uint32_t pic; } sGone[GPU_MAX_TEX];
 static uint32_t sGoneAt, sGoneN;
 #define KEEP 4
 
-static int sLevels;                     /* of what is uploaded next (GpuUpload) */
+static GpuUpload *sUpLast;
 
 static void upload(int32_t tex, int w, int h, uint32_t format, uint32_t type, void *data)
 {
@@ -135,12 +135,13 @@ static void upload(int32_t tex, int w, int h, uint32_t format, uint32_t type, vo
         {
             GpuUpload *n = realloc(q, (qm ? qm * 2 : 256) * sizeof(*n));
 
+            sUpLast = NULL;
             if (n == NULL) { free(data); return; }
             q = n;
             qm = qm ? qm * 2 : 256;
         }
-        q[qn].tex = tex; q[qn].w = (uint16_t)w; q[qn].h = (uint16_t)h; q[qn].format = format; q[qn].type = type; q[qn].data = data; q[qn].levels = (uint8_t)sLevels;
-        qn++;
+        q[qn].tex = tex; q[qn].w = (uint16_t)w; q[qn].h = (uint16_t)h; q[qn].format = format; q[qn].type = type; q[qn].data = data; q[qn].levels = q[qn].keep = 0;
+        sUpLast = &q[qn++];
         return;
     }
     /* tex 0: the picture is done, all of them go with it */
@@ -155,6 +156,13 @@ static void upload(int32_t tex, int w, int h, uint32_t format, uint32_t type, vo
     for (i = 0; i < qn; i++) sF->up[i] = q[i];
     sF->nup = qn;
     qn = 0;
+}
+
+/* a finer picture (tex_hd.h), which stays where it is */
+static void upload_fine(int32_t tex, const HdPic *p)
+{
+    upload(tex, p->w, p->h, p->format, p->type, (void *)p->data);
+    if (sUpLast) { sUpLast->levels = p->levels; sUpLast->keep = 1; }
 }
 
 static void tex_let_go(int32_t t)
@@ -208,7 +216,7 @@ static void tex_rehash(void)
 static uint32_t sModeH;
 static uint32_t sTexGen;                /* counts the times textures went: what is bound is looked up again */
 static int sDirty;                      /* anything a material is made of has changed */
-static unsigned sFine, sFineAsked, sFineKB;             /* (for the log) */
+static unsigned sFine, sFineKB, sMadeN;             /* (for the log) */
 
 /* the game wrote there: the textures made from it are looked at again before they are used */
 void gfx_wrote(const void *addr)
@@ -225,8 +233,9 @@ void gfx_forget(void)
 {
     int i;
 
-    if (sFine) arm_log("hd: %u of %u finer textures came, %u KB, for the scene that ends here\n", sFine, sFineAsked, sFineKB);
-    sFine = sFineAsked = sFineKB = 0;
+    if (sFine) arm_log("hd: %u finer textures of %u made, %u KB, for the scene that ends here\n", sFine, sMadeN, sFineKB);
+    sFine = sFineKB = 0;
+    sMadeN = 0;
     for (i = 0; i < sTexN; i++) tex_let_go(sTex[i].gpu);
     sTexN = 0;
     tex_rehash();
@@ -470,49 +479,27 @@ static uint32_t palette_at(int n, int four)
 extern u8 *g_VtxBuffers[3];             /* dyn.c: what the game makes anew for every picture */
 static int sTexLog, sHd;
 
-/* a finer picture for it, if there is one: it is asked for, and takes its place when it is there */
-static void finer(const Tex *x)
+/* a finer picture for it, if there is one */
+static int finer(const Tex *x, HdPic *p)
 {
     const uint8_t *s = (const uint8_t *)x->addr;
     uint8_t *own = NULL;
     int n, i, w = x->mw;
 
-    if (x->w != x->mw || x->h != x->mh) return;         /* (one whose repeats are written out) */
-    if (x->addr >= (uint32_t)g_VtxBuffers[0] && x->addr < (uint32_t)g_VtxBuffers[2]) return;    /* (one that the game draws) */
+    if ((x->w != x->mw && x->mw != x->pw) || (x->h != x->mh && x->mh != x->ph)) return 0;       /* (repeats of more than there is of it) */
+    if (x->addr >= (uint32_t)g_VtxBuffers[0] && x->addr < (uint32_t)g_VtxBuffers[2]) return 0;  /* (one that the game draws) */
     if (x->image || x->siz == G_IM_SIZ_32b)             /* as the N64 has it in its memory */
     {
         const uint32_t from = x->addr & ~3u, bytes = (x->end - from + 11) & ~7u;
 
-        if ((own = malloc(bytes)) == NULL) return;
+        if ((own = malloc(bytes)) == NULL) return 0;
         for (i = 0; i < (int)bytes; i += 4) { const uint32_t v = __builtin_bswap32(*(const uint32_t *)(from + i)); memcpy(own + i, &v, 4); }
         s = own + (x->addr - from);
     }
     if (x->fmt == G_IM_FMT_RGBA && x->siz == G_IM_SIZ_16b && w == 16 && x->mh == 14) w = 14;    /* an explosion: its last two columns are what lies behind it */
-    n = hd_find(tex_crc(s, x->siz, w, x->mh, (int)x->stride, x->plain), x->fmt, x->siz);
+    n = hd_find(tex_crc(s, x->siz, w, x->mh, (int)x->stride, x->plain), x->fmt, x->siz, p);
     free(own);
-    if (n >= 0) { hd_want(n, x->gpu, x->serial); sFineAsked++; }
-}
-
-/* those that have come, a few a picture */
-static void finer_ones(void)
-{
-    static const struct { uint32_t format, type; } how[4] =
-        { { GPU_ETC1, 0 }, { GL_RGBA, GL_UNSIGNED_SHORT_4_4_4_4 }, { GL_RGBA, GL_UNSIGNED_SHORT_5_5_5_1 }, { GL_LUMINANCE_ALPHA, GL_UNSIGNED_BYTE } };
-    uint32_t bytes = 0;
-    HdGot g;
-    int i;
-
-    while (bytes < 100000 && hd_got(&g))
-    {
-        for (i = 0; i < sTexN && (sTex[i].gpu != g.tex || sTex[i].serial != g.serial); i++) {}
-        if (i == sTexN || g.kind > HD_LA88) { free(g.data); continue; }          /* it has gone meanwhile */
-        sLevels = g.levels;
-        upload(g.tex, g.w, g.h, how[g.kind].format, how[g.kind].type, g.data);
-        sLevels = 0;
-        bytes += g.bytes;
-        sFine++;
-        sFineKB += g.bytes >> 10;
-    }
+    return n && p->kind != HD_ROW8;
 }
 
 static int tex_make(Tex *x)
@@ -567,12 +554,31 @@ static int tex_make(Tex *x)
     bytes = type == GL_UNSIGNED_BYTE && format == GL_RGBA ? 4 : 2;
     x->gpu = d ? tex_number() : 0;
     if (x->gpu == 0) { free(d); return 0; }
+    x->over = 0;
+    if (sHd)
+    {
+        HdPic p;
+
+        if (finer(x, &p))
+        {
+            /* One whose repeats would be written out is repeated by the chip: it goes on where it should stop, but no triangle goes there. */
+            x->over = (uint8_t)((x->w != x->mw) | (x->h != x->mh) << 1);
+            upload_fine(x->gpu, &p);
+            free(d);
+            gGfxMade++;
+            sFine++;
+            sFineKB += p.bytes >> 10;
+            goto made;
+        }
+    }
     if (x->w != x->mw || x->h != x->mh) { d = repeated(d, w, h, x->w, x->h, x->pw, x->ph, x->mir, bytes); w = x->w; h = x->h; }
     if (x->repeat && (!is_pot(w) || !is_pot(h))) d = to_pot(d, &w, &h, bytes);
     upload(x->gpu, w, h, format, type, d);
     gGfxMade++;
-    x->serial = gGfxMade;
-    if (sHd) finer(x);
+made:
+    sMadeN++;
+    x->iu = 1.0f / (float)(x->over & 1 ? x->pw : x->w);
+    x->iv = 1.0f / (float)(x->over & 2 ? x->ph : x->h);
     return 1;
 }
 
@@ -706,12 +712,12 @@ static int tile_look(int number, Look *l)
     x->checked = sPic - (uint32_t)(sTexN & 7);          /* (not all in the same picture) */
     x->sum = added_up((const uint8_t *)x->addr, x->end - x->addr);
     if (!tex_make(x)) return 0;
-    x->iu = 1.0f / (float)w;
-    x->iv = 1.0f / (float)hh;
     sTexN++;
     sTexAt[h] = (uint16_t)sTexN;
 have:
     x->used = sPic;
+    if (x->over & 1) l->wu = (t->cs & G_TX_MIRROR) != 0;
+    if (x->over & 2) l->wv = (t->ct & G_TX_MIRROR) != 0;
     l->t = x;
     l->u0 = -t->uls * 0.25f * x->iu;
     l->v0 = -t->ult * 0.25f * x->iv;
@@ -2098,6 +2104,34 @@ static void load_tlut(uint32_t w0, uint32_t w1)
 }
 
 /* The gun barrel's background (title2.c): a picture of 440 x 299 greys, one of a colour from top to bottom. The N64's list draws it a line at a time. */
+#define HD_BARREL_W 1024
+#define HD_BARREL_H 598
+/* A finer one is there line by line, four rows for one of the game's: two are made of them. */
+static const uint8_t *barrel_fine(const uint8_t *grey)
+{
+    static uint8_t *fine;
+    static int tried;
+    int y, x;
+
+    if (tried) return fine;
+    tried = 1;
+    if ((fine = malloc(HD_BARREL_W * HD_BARREL_H)) == NULL) return NULL;
+    for (y = 0; y < HD_BARREL_H / 2; y++)
+    {
+        uint8_t *o = fine + y * 2 * HD_BARREL_W;
+        const uint8_t *r;
+        HdPic p;
+
+        if (!hd_find(tex_crc(grey + y * 440, 1, 440, 1, 440, 0), 4, 1, &p) || p.kind != HD_ROW8 || p.w != HD_BARREL_W || p.bytes != HD_BARREL_W * 4) { free(fine); return fine = NULL; }
+        for (r = p.data, x = 0; x < HD_BARREL_W; x++)
+        {
+            o[x] = (uint8_t)((r[x] + r[x + HD_BARREL_W] + 1) >> 1);
+            o[x + HD_BARREL_W] = (uint8_t)((r[x + HD_BARREL_W * 2] + r[x + HD_BARREL_W * 3] + 1) >> 1);
+        }
+    }
+    return fine;
+}
+
 static uint8_t *sBarrel;                /* the picture as it is in colours, 32 bits each, for a texture of 512 x 512 */
 static void barrel(const Gfx *g)
 {
@@ -2105,7 +2139,7 @@ static void barrel(const Gfx *g)
     static uint32_t made[5];
     static int W = 512, H = 300;
     const uint8_t *grey = (const uint8_t *)seg(g[0].words.w1);
-    const uint8_t *fine = sHd && THERE((uint32_t)grey) ? hd_barrel(grey) : NULL;
+    const uint8_t *fine = sHd && THERE((uint32_t)grey) ? barrel_fine(grey) : NULL;
     const uint32_t want[5] = { (uint32_t)grey, g[1].words.w0, g[1].words.w1, THERE((uint32_t)grey) ? added_up(grey, 440 * 299) : 0, fine != NULL };
     const float x = (float)(int32_t)g[2].words.w0;
     Place at;
@@ -2377,7 +2411,6 @@ void gfx_picture(const void *list)
     gGfxWaited += t1 - t0;
     sPic++;
     tex_gone();
-    if (sHd) finer_ones();
     sF->bg[0] = sF->bg[1] = sF->bg[2] = 0.0f;
     memset(&sPh, 0, sizeof(sPh));
     sAreas = 0;

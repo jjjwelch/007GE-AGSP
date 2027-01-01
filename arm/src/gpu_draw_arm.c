@@ -161,7 +161,7 @@ static void uploads(GpuFrame *f)
 
             if (m != sMips[u->tex]) { sMips[u->tex] = m; sSampler[u->tex] = 0; }
         }
-        free(u->data);
+        if (!u->keep) free(u->data);
         u->data = NULL;
     }
     f->nup = 0;
