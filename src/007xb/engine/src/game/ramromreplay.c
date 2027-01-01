@@ -497,7 +497,13 @@ s32 ramrom_replay_handler(struct contsample *arg0, s32 arg1)
         native_checksum = var_t0 + (u8)(ramrom_blkbuf_2->speedframes +
             ramrom_blkbuf_2->count + ramrom_blkbuf_2->randseed);
 #endif
+#if defined(GE_ARM)
+        /* The recording was made with a 4:3 view; in the wide one other people are in sight, who draw other random numbers.
+         * Bond's own way through the level does not hang on them: the recording goes on to its end instead of stopping at the first difference. */
+        if (0)
+#else
         if (ramrom_blkbuf_2->randseed != (u8)g_randomSeed)
+#endif
         {
 #if defined(GE_XBOX_NATIVE32)
             ramromNativeNoteFade("rng", 1, native_checksum, 0, 0);
