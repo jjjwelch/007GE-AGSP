@@ -2,6 +2,12 @@
 #include <stdlib.h>
 #include <string.h>
 #include <stdint.h>
+#if defined(GE_ARM)
+#include <sys/mman.h>
+#ifndef MAP_FIXED_NOREPLACE
+#define MAP_FIXED_NOREPLACE 0x100000
+#endif
+#endif
 
 /* Console-only, read-only cache for the US ROM animation-frame payload.
  * Original symbol boundaries: ge_rom_symbols.asm
@@ -25,6 +31,13 @@ GEDram::GEDram(): raw_(0),ram_(0) {}
 
 bool GEDram::Init(){
     Shutdown();
+#if defined(GE_ARM)
+    /* Where the game's own addresses say the N64's memory is: they are pointers as they stand. */
+    void* const there=mmap((void*)0x70000000u,GE_N64_DRAM_BYTES,PROT_READ|PROT_WRITE,
+        MAP_PRIVATE|MAP_ANONYMOUS|MAP_FIXED_NOREPLACE,-1,0);
+    if(there==(void*)0x70000000u){ram_=(unsigned char*)there;return true;}
+    if(there!=MAP_FAILED)munmap(there,GE_N64_DRAM_BYTES);
+#endif
     raw_=(unsigned char*)malloc((size_t)GE_N64_DRAM_BYTES+63u);
     if(!raw_)return false;
     /* Original game stores 32-bit pointers and expects aligned allocations. */
@@ -33,7 +46,11 @@ bool GEDram::Init(){
     memset(ram_,0,GE_N64_DRAM_BYTES);
     return true;
 }
-void GEDram::Shutdown(){if(raw_)free(raw_);raw_=ram_=0;}
+void GEDram::Shutdown(){
+#if defined(GE_ARM)
+    if(ram_ && !raw_)munmap(ram_,GE_N64_DRAM_BYTES);
+#endif
+    if(raw_)free(raw_);raw_=ram_=0;}
 static bool GEOffset(GEU32 address, GEU32 bytes, GEU32* out){
     GEU32 offset=address;
     if(address>=0x70000000u && address<0x70800000u)

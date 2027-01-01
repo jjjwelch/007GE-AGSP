@@ -1,5 +1,6 @@
 #include <ultra64.h>
 #include "zlib.h"
+s32 zlib_inflate(void);
 
 //this definately isn't proper way this data was represented, but works for now
 // rodata

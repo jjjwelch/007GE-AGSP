@@ -26,6 +26,7 @@
 #if defined(GE_XBOX_NATIVE32)
 #include "options.h"
 #include "ramromreplay.h"
+u8 getROOMID_isNeighborToRendered(s32 roomID);
 #endif
 
 extern f32 portDrawDistanceMultiplier(void);

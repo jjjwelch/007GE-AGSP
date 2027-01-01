@@ -1,6 +1,9 @@
 #include "xb_ge_os.h"
 #include <string.h>
 #include <stddef.h>
+#if defined(GE_ARM)
+#include "arm.h"          /* the console's clock and the display's beat */
+#endif
 /* Phase 2: QPC frequency is fixed by the Xbox platform and does not vary
  * between clock reads. Cache it at kernel init (before worker threads).
  * 0 restores the original per-call QueryPerformanceFrequency path. */
@@ -30,7 +33,11 @@ extern "C" void GEOSNativeGraphicsFailure(void);
  * explicitly; the original N64 stack arrays are not used by CreateThread.
  * Three engine workers plus the retrace thread reserve 832 KiB in total. */
 enum {
+#if defined(GE_ARM)
+    GEOS_WORKER_STACK_BYTES = 1024u * 1024u,
+#else
     GEOS_WORKER_STACK_BYTES = 256u * 1024u,
+#endif
     GEOS_RETRACE_STACK_BYTES = 64u * 1024u,
     GEOS_GRAPHICS_STACK_BYTES = 256u * 1024u
 };
@@ -256,6 +263,8 @@ static GEOSU64 GEOSNowUs(){
     if(!QueryPerformanceCounter(&t))return (GEOSU64)GetTickCount()*1000u;
     const GEOSU64 v=(GEOSU64)t.QuadPart;
     return (v/f)*1000000ull+(v%f)*1000000ull/f;
+#elif defined(GE_ARM)
+    return arm_game_us();
 #else
     struct timespec ts;
     clock_gettime(CLOCK_MONOTONIC,&ts);
@@ -498,6 +507,20 @@ GEOSU32 GEOSKernel::GetCount()const{
     return (GEOSU32)((us*465525ull)/10000ull); /* 46.5525 MHz, wraps as N64 */
 }
 void GEOSKernel::TickLoop(){
+#if defined(GE_ARM)
+    arm_thread_name("fields");
+    while(running_){
+        arm_field_wait();
+        ++retraces_;
+        ServiceTimers(GEOSNowUs());
+        if(!viQ_||!viQ_->ready)continue;
+        if(++viDiv_<viCount_)continue;
+        viDiv_=0;
+        const int pending=GEOSPending(viQ_);
+        if(pending<0 || pending>=viQ_->capacity-2 || GEOSSend(viQ_,viMsg_,GEOS_NOBLOCK)!=0)++droppedRetraces_;
+    }
+    return;
+#endif
     GEOSU64 t0=GEOSNowUs(),frames=0;
     while(running_){
         GEOSU64 due=t0+(frames+1ull)*1000000ull/(GEOSU64)hz_;
@@ -530,6 +553,10 @@ DWORD WINAPI GEOSKernel::XboxGameEntry(LPVOID state){
 #else
 void* GEOSKernel::HostGameEntry(void* state){
     GEOSThread* thread=(GEOSThread*)state;
+#if defined(GE_ARM)
+    arm_fpu_setup();
+    arm_thread_name(thread->id==3?"game":thread->id==4?"sound":thread->id==5?"scheduler":"game thread");
+#endif
     thread->entry(thread->arg);thread->exited=1;return 0;
 }
 #endif

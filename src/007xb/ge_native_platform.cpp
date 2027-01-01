@@ -235,7 +235,13 @@ extern "C" int geNativeAddressIsRam(uintptr_t address) {
     const uintptr_t base = (uintptr_t)geNativeDramBase();
     return base && address >= base && address - base < GE_N64_DRAM_BYTES;
 }
+#if defined(GE_ARM)
+extern "C" char __executable_start[], _end[];
+#endif
 extern "C" int geNativeAddressIsNativeImage(uintptr_t address) {
+#if defined(GE_ARM)
+    return address >= (uintptr_t)__executable_start && address < (uintptr_t)_end;
+#endif
     if (address > UINT32_MAX) return 0;
     const uint32_t value = (uint32_t)address;
     for (unsigned i = 0; i < s_imageRangeCount; ++i) {
@@ -422,7 +428,13 @@ extern "C" void bzero(void *dest, int bytes) { if (bytes > 0) memset(dest, 0, (s
 
 /* Native time and legacy CRT formatting. Explicit _vsnprintf avoids the
  * modern UCRT inline formatter that is unavailable in classic RXDK libs. */
+#if defined(GE_ARM)
+extern "C" uint64_t arm_game_us(void);
+#endif
 extern "C" uint64_t sysGetMicroseconds(void) {
+#if defined(GE_ARM)
+    return arm_game_us();
+#endif
     if (s_runtime) return s_runtime->OS().GetTimeUs();
 #if defined(XBOX) || defined(_XBOX)
     return (uint64_t)GetTickCount() * 1000u;

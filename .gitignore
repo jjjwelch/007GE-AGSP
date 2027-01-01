@@ -1,0 +1,4 @@
+build-arm/
+data/
+__pycache__/
+*.pyc

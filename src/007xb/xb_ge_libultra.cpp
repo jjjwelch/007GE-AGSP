@@ -278,7 +278,9 @@ static int DMARead(int dir,unsigned cart,void* target,unsigned bytes){
         mapped=ram.Resolve(va&0x007FFFFFu,bytes);
         if(!mapped)return -1;
     }else{
-#if defined(XBOX) || defined(_XBOX)
+#if defined(GE_ARM)
+        if(p<0x10000u)return -1;
+#elif defined(XBOX) || defined(_XBOX)
         if(!NativeDMATargetWritable(p,bytes))return -1;
 #else
         /* On the 64-bit host only true host pointers (above 4 GiB) pass. */

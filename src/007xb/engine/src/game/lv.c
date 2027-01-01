@@ -351,29 +351,45 @@ s32 g_DebugPortalsInputBuffer2 = 0;
 s32 g_DebugPortalsInputBuffer3 = 0;
 s32 g_DebugPortalsInputBuffer4 = 0;
 
+#if defined(GE_ARM)
+#define g_DebugPortalsInputBufferSource1 g_DebugPortalsInputBuffer1 /* (clang: a weak alias of something in the same file is two names for it) */
+#else
 extern s32 g_DebugPortalsInputBufferSource1;
+#endif
+#if defined(GE_ARM)
+#define g_DebugPortalsInputBufferSource2 g_DebugPortalsInputBuffer2 /* (clang: a weak alias of something in the same file is two names for it) */
+#else
 extern s32 g_DebugPortalsInputBufferSource2;
+#endif
+#if defined(GE_ARM)
+#define g_DebugPortalsInputBufferSource3 g_DebugPortalsInputBuffer3 /* (clang: a weak alias of something in the same file is two names for it) */
+#else
 extern s32 g_DebugPortalsInputBufferSource3;
+#endif
+#if defined(GE_ARM)
+#define g_DebugPortalsInputBufferSource4 g_DebugPortalsInputBuffer4 /* (clang: a weak alias of something in the same file is two names for it) */
+#else
 extern s32 g_DebugPortalsInputBufferSource4;
+#endif
 
 #if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:_g_DebugPortalsInputBufferSource1=_g_DebugPortalsInputBuffer1")
-#else
+#elif !defined(GE_ARM)
 #pragma weak g_DebugPortalsInputBufferSource1 = g_DebugPortalsInputBuffer1
 #endif
 #if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:_g_DebugPortalsInputBufferSource2=_g_DebugPortalsInputBuffer2")
-#else
+#elif !defined(GE_ARM)
 #pragma weak g_DebugPortalsInputBufferSource2 = g_DebugPortalsInputBuffer2
 #endif
 #if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:_g_DebugPortalsInputBufferSource3=_g_DebugPortalsInputBuffer3")
-#else
+#elif !defined(GE_ARM)
 #pragma weak g_DebugPortalsInputBufferSource3 = g_DebugPortalsInputBuffer3
 #endif
 #if defined(_MSC_VER)
 #pragma comment(linker, "/alternatename:_g_DebugPortalsInputBufferSource4=_g_DebugPortalsInputBuffer4")
-#else
+#elif !defined(GE_ARM)
 #pragma weak g_DebugPortalsInputBufferSource4 = g_DebugPortalsInputBuffer4
 
 #endif
