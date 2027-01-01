@@ -830,6 +830,47 @@ static int EepromLoadLocked(void) {
     s_eepromState = 1;
     return 1;
 }
+#if defined(GE_ARM)
+extern "C" void arm_log(const char *fmt, ...);
+static pthread_mutex_t s_saveFile = PTHREAD_MUTEX_INITIALIZER;     /* one writer of the file at a time */
+static unsigned s_saveChanged = 0, s_saveWritten = 0;
+/* what has changed goes into the file; the game can go on with its copy meanwhile */
+extern "C" void geNativeSavesFlush(void) {
+    unsigned char now[2048]; unsigned n;
+    InitLocks();
+    pthread_mutex_lock(&s_saveFile);
+    PlatformLock(); n = s_saveChanged; memcpy(now, s_eeprom, sizeof(now)); PlatformUnlock();
+    if (n != s_saveWritten) {
+        if (EepromStoreLocked(now)) s_saveWritten = n;
+        else { static int told = 0; if (told++ < 3) arm_log("save: %s (%s)\n", s_error, strerror(errno)); }
+    }
+    pthread_mutex_unlock(&s_saveFile);
+}
+static void *EepromWriter(void *) {
+    unsigned seen = 0;
+    for (;;) {
+        usleep(300000);
+        const unsigned n = __atomic_load_n(&s_saveChanged, __ATOMIC_ACQUIRE);
+        if (n != seen) { seen = n; continue; }          /* still being written to */
+        if (n != __atomic_load_n(&s_saveWritten, __ATOMIC_ACQUIRE)) {
+            geNativeSavesFlush();
+            if (n != __atomic_load_n(&s_saveWritten, __ATOMIC_ACQUIRE)) sleep(5);      /* it could not be written: again later */
+        }
+    }
+    return 0;
+}
+static void EepromChangedLocked(void) {
+    static int started = 0;
+    __atomic_add_fetch(&s_saveChanged, 1, __ATOMIC_ACQ_REL);
+    if (!started) {
+        pthread_t t; pthread_attr_t a;
+        started = 1;
+        pthread_attr_init(&a); pthread_attr_setstacksize(&a, 64 * 1024); pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
+        pthread_create(&t, &a, EepromWriter, 0);
+        pthread_attr_destroy(&a);
+    }
+}
+#endif
 static int EepromRW(unsigned char block, unsigned char *bytes, int count, int write) {
     const unsigned offset = (unsigned)block * 8u;
     if (!bytes || count < 0 || (unsigned)count > sizeof(s_eeprom) - offset) return -1;
@@ -841,9 +882,19 @@ static int EepromRW(unsigned char block, unsigned char *bytes, int count, int wr
     }
     unsigned char next[2048]; memcpy(next, s_eeprom, sizeof(next));
     memcpy(next + offset, bytes, (size_t)count);
+#if defined(GE_ARM)
+    /* The game writes 8 bytes at a time and waits for each; a file made safe on an SD card takes tens of milliseconds. It is written once the last of
+     * a row of writes is in, on a thread of its own, or at the end of the program. */
+    if (memcmp(next, s_eeprom, sizeof(next)) != 0) {
+        memcpy(s_eeprom, next, sizeof(next));
+        EepromChangedLocked();
+    }
+    PlatformUnlock(); return 0;
+#else
     int ok = EepromStoreLocked(next);
     if (ok) memcpy(s_eeprom, next, sizeof(next));
     PlatformUnlock(); return ok ? 0 : -1;
+#endif
 }
 extern "C" int osEepromProbe(void *) {
     InitLocks(); PlatformLock();

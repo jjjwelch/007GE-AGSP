@@ -224,6 +224,9 @@ extern "C" void osContGetQuery(GEOSContStatus* status){
 /* Called by the host service thread after PollInput. The round pins the
  * first physical pad; removal cannot compact another controller into it.
  * Never call the LAN core while holding the input lock. */
+#if defined(GE_ARM)
+extern "C" int geLanLookUpright;
+#endif
 extern "C" void GEGameInput_PublishLanPhysical(void)
 {
     static unsigned owner=4u;
@@ -251,6 +254,10 @@ extern "C" void GEGameInput_PublishLanPhysical(void)
         input.native_pressed=(unsigned short)(native.buttons&~previousNative);
         input.move_x=(signed char)native.move_x;input.move_y=(signed char)native.move_y;
         input.look_x=(signed char)native.look_x;input.look_y=(signed char)native.look_y;
+#if defined(GE_ARM)
+        /* in a match all consoles hold that the stick looks the other way from where it is pushed */
+        if(inMatch && geLanLookUpright)input.look_y=(signed char)-input.look_y;
+#endif
         input.connected=pad.error_code==0;
         input.native_connected=native.connected?1:0;
     }

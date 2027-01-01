@@ -14,6 +14,7 @@
 #include "gpu_arm.h"
 #include "ge_host.h"
 #include "ge_lan.h"
+#include "ge_lan_game.h"
 #include "ge_native_audio.h"
 #include "ge_native_platform.h"
 #include "ge_native_video.h"
@@ -45,6 +46,7 @@ extern "C" int geNativeRunGraphics(void* commands, unsigned) {
 }
 extern "C" float videoGetDisplayAspectRatio(void) {
     int w, h;
+    if (GE_LanGameActive()) return 16.0f / 9.0f;        // what is in sight is part of the match: the same for every console in it
     if (!arm_cfg_int("widescreen", 1)) return 4.0f / 3.0f;
     gpu_screen(&w, &h);
     return h > 0 ? (float)w / (float)h : 4.0f / 3.0f;
@@ -87,7 +89,8 @@ static void Pads(void) {
     }
 }
 
-extern "C" void ge_flush_saves(void) {}
+extern "C" void geNativeSavesFlush(void);
+extern "C" void ge_flush_saves(void) { geNativeSavesFlush(); }
 
 static void Fatal(void) { arm_log("the game stopped: %s\n", GENativePlatform_Error()); }
 

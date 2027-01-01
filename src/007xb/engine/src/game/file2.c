@@ -13,6 +13,9 @@
 /* GE_SAVELOG=1: trace the campaign-unlock -> EEPROM write/validate chain
  * (progression not persisting across restart -- M-30). No logic change. */
 #include <stdlib.h>
+#if defined(GE_XBOX_NATIVE32)
+#include "ge_lan_game.h"
+#endif
 #define SAVELOG(...) do { if (getenv("GE_SAVELOG")) osSyncPrintf("SAVELOG: " __VA_ARGS__); } while (0)
 #else
 #define SAVELOG(...) ((void)0)
@@ -1432,6 +1435,10 @@ void fileSaveSettingsForFolder(save_data *save)
  *
  * @param folder
  */
+#if defined(GE_ARM)
+int geLanLookUpright = 0;
+#endif
+
 void fileLoadSettingsForFolder(u32 folder)
 {
     save_data *save;
@@ -1481,6 +1488,23 @@ void fileLoadSettingsForFolder(u32 folder)
         }
 
         set_screen_ratio((options & OPTION_SCREENRATIO) != FALSE);
+
+#if defined(GE_ARM)
+        /* Every console of a LAN match runs the whole match, so these, which each player's folder has its own of, are the same on all of them. Which
+         * way the player here likes to look goes into what his pad is said to do (GEGameInput_PublishLanPhysical). */
+        if (GE_LanGameActive())
+        {
+            geLanLookUpright = (options & OPTION_INVERTLOOK) != FALSE;
+            set_cur_player_look_vertical_inverted(FALSE);
+            cur_player_set_autoaim(TRUE);
+            cur_player_set_aim_control(FALSE);
+            cur_player_set_sight_onscreen_control(TRUE);
+            cur_player_set_lookahead(FALSE);
+            cur_player_set_ammo_onscreen_setting(TRUE);
+            cur_player_set_screen_setting(SCREEN_SIZE_FULLSCREEN);
+            set_screen_ratio(FALSE);
+        }
+#endif
     }
 }
 

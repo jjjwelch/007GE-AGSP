@@ -25,8 +25,8 @@
 #define OPTION_SCREENCINEMA  0x0800
 
 #if defined(GE_ARM)
-/* a new folder starts with the two-stick controls (a pad with one stick then plays as 1.1) */
-#define DEFAULT_OPTIONS (OPTION_AUTOAIM | OPTION_SIGHTONSCREEN | OPTION_DISPLAYAMMO | OPTION_NATIVE_HALO | 0x0100)
+/* a new folder starts with the two-stick controls (a pad with one stick then plays as 1.1), and the stick looks where it is pushed */
+#define DEFAULT_OPTIONS (OPTION_AUTOAIM | OPTION_SIGHTONSCREEN | OPTION_DISPLAYAMMO | OPTION_INVERTLOOK | OPTION_NATIVE_HALO | 0x0100)
 #elif defined(PORT)
 /* D557 (Rule-2 sign-off: maintainer 2026-10-06): new/blank profiles start with
  * Look ahead OFF on PC -- its pitch auto-centring fights mouse and right-stick
