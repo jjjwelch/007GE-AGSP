@@ -115,6 +115,24 @@ bool GECart::SetError(const char* text){
     error_[sizeof(error_)-1]=0;
     return false;
 }
+#if defined(GE_ARM)
+/* The cartridge lies in the memory: mapped, and read through once by a thread of its own, so that no stage and no sound waits for the SD card later. */
+static const unsigned char* s_map=0;
+static size_t s_mapBytes=0;
+static void* ReadThrough(void*){
+    volatile unsigned char sum=0;
+    for(size_t i=0;i<s_mapBytes;i+=4096)sum=(unsigned char)(sum+s_map[i]);
+    return 0;
+}
+static void MapCart(FILE* f,size_t bytes){
+    void* const m=s_map?MAP_FAILED:mmap(0,bytes,PROT_READ,MAP_SHARED,fileno(f),0);
+    pthread_t t;
+    if(m==MAP_FAILED)return;
+    s_map=(const unsigned char*)m;s_mapBytes=bytes;
+    madvise(m,bytes,MADV_SEQUENTIAL);
+    if(pthread_create(&t,0,ReadThrough,0)==0)pthread_detach(t);
+}
+#endif
 bool GECart::OpenFile(const char* path,GEU32 base,GEU32 len){
     Close();error_[0]=0;
     if(!path)return SetError("No ROM file path");
@@ -128,6 +146,10 @@ bool GECart::OpenFile(const char* path,GEU32 base,GEU32 len){
     file_=f;base_=base;bytes_=len;
     strncpy(source_,path,sizeof(source_)-1);source_[sizeof(source_)-1]=0;
     if(!VerifyHeader()){Close();return false;}
+#if defined(GE_ARM)
+    MapCart(f,(size_t)end);
+    return true;
+#endif
 #if GE_XBOX_ANIM_ROM_CACHE
     /* One ~1.41 MiB read at load, rather than many seek/fread calls while
      * guards render.  Every regular GECart::Read still checks ROM bounds.
@@ -189,6 +211,9 @@ bool GECart::Read(GEU32 address,void* dst,GEU32 size){
     if(offset>bytes_ || size>bytes_-offset || base_>0x7FFFFFFFu-offset)
         return SetError("ROM DMA exceeds cartridge range");
     if(!size)return true;
+#if defined(GE_ARM)
+    if(s_map && base_+offset+size<=s_mapBytes){memcpy(dst,s_map+base_+offset,size);return true;}
+#endif
 #if defined(XBOX) || defined(_XBOX)
     EnterCriticalSection(&lock_);
 #else
@@ -225,6 +250,9 @@ bool GECart::ReadCachedAnimation(GEU32 address,void* dst,GEU32 size){
 #if GE_XBOX_ANIM_ROM_CACHE
     if(!dst || !size || address<kAnimCartStart || address>=kAnimCartEnd ||
        size>kAnimCartEnd-address)return false;
+#if defined(GE_ARM)
+    if(s_map){memcpy(dst,s_map+base_+(address-GE_N64_CART_BASE),size);return true;}
+#endif
 #if defined(XBOX) || defined(_XBOX)
     EnterCriticalSection(&lock_);
 #else
