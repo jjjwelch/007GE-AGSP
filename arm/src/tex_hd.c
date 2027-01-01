@@ -1,4 +1,4 @@
-/* tex_hd.c -- finer pictures for the game's textures: ge007hd.dat (tools/arm/hdpack.py makes it from a texture pack for emulators). */
+/* tex_hd.c -- finer pictures for the game's textures: ge007hd.dat (tools/arm/hd_ge.py makes it from a texture pack for emulators). */
 #define _GNU_SOURCE
 #include <fcntl.h>
 #include <pthread.h>

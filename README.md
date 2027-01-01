@@ -1,69 +1,71 @@
-<p align="center">
-  <img src="images/demo.gif" alt="007xb gameplay preview" width="720">
-</p>
-<p align="center">
-  <img src="images/logo.png" alt="007xb logo" height="112">&nbsp;&nbsp;
-  <img src="images/Darkone83.png" alt="Darkone83 logo" height="112">
-</p>
+# GoldenEye 007 for the AGSP console
 
-# 007xb
+A native ARM version of *GoldenEye 007* (N64, 1997) for the AGSP, an RK3036 retro console (two Cortex-A7 cores at 1.2 GHz, Mali-400 graphics, 32-bit ARM Linux). It is the game's own code compiled for the console, with its own drawing and sound. It is not an emulator.
 
-**GoldenEye 007, ported natively to the original Xbox.** A project by **Darkone83**, built on the [GoldenEye 007 decompilation](https://github.com/n64decomp/007) and [GoldenEye 007 PC port](https://github.com/jkdansereau/goldeneye-pc-port), with single-player missions, local split-screen, and LAN multiplayer.
+**Status:** finished, tested on the console, and in the AGSP Game Tool. LAN matches have only been tested between two copies on a PC so far.
 
-## Getting started
+The console port is on the [`agsp-arm-port`](https://github.com/jjjwelch/007GE-AGSP/tree/agsp-arm-port) branch. The default branch is the project it was made from.
 
-1. Download/extract this repository. You must supply your **own clean US/NTSC-U GoldenEye 007 Nintendo 64 ROM**; the game ROM and generated assets are not provided.
-2. On Windows, open **`tools/Start 007xb.cmd`** (or `tools/007xb Asset Studio.pyw` with Python 3.10+ and Tkinter). Select your ROM and click **Build Archive**. See [packer instructions](tools/README.md) if needed.
-3. The packer creates **`data/007xb_assets.dat`** in the repository folder. Copy that **single file** into **`xbe/data/`**. No loose extracted assets are required.
-4. Copy the contents of **`xbe/`** to a folder on your original Xbox so the layout is:
+## You need your own ROM
 
-   ```text
-   default.xbe
-   data/
-     007xb_assets.dat
-   ```
+The **US** release, SHA-1 `abe01e4aeb033b6c0836819f549c791b26cfde83`. The ROM is not in this repository.
 
-5. Launch **`default.xbe`** from your Xbox dashboard.
+## What it does
 
-The runtime loads the archive at `D:\data\007xb_assets.dat` (`D:` represents the running title's folder). A prepared XBE may be supplied in `xbe/` where redistribution is permitted; the ROM and generated `.dat` are **never** part of the source release.
+* The missions, and split-screen matches for up to four players
+* LAN matches: two to four consoles on one network, one player on each
+* 1280x720 in 16:9, with more to see at the sides
+* 60 pictures a second where the console manages it, else 30
+* Two-stick controls, as well as the N64's own styles
+* HD textures, if you want them: made from [GoldenEye 007 HD](https://github.com/GhostlyDark/GoldenEye-007-HD) by intermissionfb, GhostlyDark and dickalan (the pack is not included)
 
-## Multiplayer
+## Getting it onto the console
 
-Open **Multiplayer** and choose how you want to play:
+The [AGSP Game Tool](https://github.com/jjjwelch/AGSPGameTool) (Windows) makes the finished game folder from your ROM. Copy it to `Games/Native/` on the SD card and start it from the Native Launcher.
 
-| Menu option | Players | Experience |
+## Controls
+
+| Game | Standard / PlayStation pad | The console's own joystick |
 | --- | --- | --- |
-| **LOCAL - split-screen** | 2–4 players on one Xbox | Split-screen multiplayer using connected controllers. |
-| **LAN - linked consoles** | 2–4 Xbox consoles, one player per console | Each console displays its own player's view in the same multiplayer match. |
+| Move, look | left stick, right stick | stick; Select + stick looks up and down and steps aside |
+| Fire | L2 or R2 | Trigger (right bumper) |
+| Aim | L1 or R1 | Menu (left bumper) |
+| Use, reload | X / Square | B |
+| Next weapon | A or Y / Cross or Triangle | A |
+| Previous weapon | B / Circle | |
+| Crouch | left stick click, held | |
+| Watch, pause | Start / Options | Start |
 
-### LAN setup
+Player 1 is the first pad that is plugged in or paired; the console's own joystick comes after those. Any button can be moved on the
+[AGSP Game Tool](https://github.com/jjjwelch/AGSPGameTool)'s Controls tab, which writes a `buttons.txt` next to the game. Hold **Home** (the PS button) for about a second to leave.
 
-Connect the consoles to the same local network through a router or Ethernet switch. Each console needs a working IP address on the same subnet, a controller, the same **007xb build**, and the same **007xb_assets.dat** archive.
+## Settings
 
-LAN games use **UDP port 27007** with automatic host discovery. Buffered inputs and packet retries help accommodate latency and jitter on the local network.
+`ge007.ini` next to the game: `renderheight` (720), `renderwidth`, `widescreen`, `fps`, `hdtextures`, `audiolatency`, `novsync`, `lanfind`. They are explained in the [README that comes with the game](https://github.com/jjjwelch/007GE-AGSP/blob/agsp-arm-port/arm/package/README.txt), and so is how to set up a LAN match.
 
-### Hosting and joining
+## How it is put together
 
-1. On every console, select **Multiplayer → LAN - linked consoles**.
-2. On one console, choose **HOST GAME**.
-3. On the other consoles, choose **JOIN GAME**, highlight the host, and press **A**. The browser shows available hosts, their player counts, and IP addresses. Press **START** to refresh or **B** to cancel.
-4. In the lobby, the host can use the **NEXT** tab to open **LAN MATCH RULES** and choose the scenario, stage, game length, weapons, and other shared match settings. Other players can view the rules.
-5. Each player chooses a **Character** preset, **Controls**, and **Health** where the scenario allows it. Press **A** or use left/right to change a highlighted option. Control styles include **1.1 Honey**, **1.2 Solitaire**, **1.3 Kissy**, **1.4 Goodnight**, and **1.5 Halo**.
-6. Every player, including the host, highlights **NOT READY - A to confirm** and presses **A**. The row changes to **READY - A to change**. Shared rule changes require players to ready up again.
-7. Once everyone is ready, the host presses **START**. The match begins after all consoles finish loading.
+The game is in [`src/007xb`](https://github.com/jjjwelch/007GE-AGSP/tree/agsp-arm-port/src/007xb), shared with the Xbox version; what is the console's own there is under `GE_ARM`. The drawing, the sound output, the pads and the pace of the pictures are in [`arm/src`](https://github.com/jjjwelch/007GE-AGSP/tree/agsp-arm-port/arm/src):
 
-LAN uses one player per console; choose **LOCAL - split-screen** for multiple players sharing one Xbox. Players join through the lobby before a round starts.
+* `gfx_arm.c` turns the game's display lists into one compact description of the picture, `gpu_draw_arm.c` draws it with OpenGL ES 2 on a thread of its own
+* `tex_hd.c` reads the HD textures while the game runs
+* `arm_pace.c` chooses 60 or 30 pictures a second as you play
+* `arm_*.c` is what the console ports share: pads, settings, logs and the way back to RetroArch
 
-### Leaving a LAN game
+[`tools/arm/test`](https://github.com/jjjwelch/007GE-AGSP/tree/agsp-arm-port/tools/arm/test) runs the game on a PC under qemu, with made-up pads and pictures saved to files.
 
-Press **B** to leave the lobby. During a match, press **START**, choose **EXIT** in the multiplayer menu, and confirm.
+## Building
 
-If any player leaves, disconnects, loses their controller connection, or stops responding, the session ends for everyone and returns to the **HOST GAME / JOIN GAME** screen with the reason displayed. Start another session through **HOST GAME** and **JOIN GAME**.
+```
+GE_SDL=PATH python3 tools/arm/build_arm.py                     # build-arm/ge007.arm
+python3 tools/arm/make_recipe.py ROM build-arm/ge007.arm OUT   # what the Game Tool ships: the program without what its tables share with the ROM
+python3 tools/arm/hd_ge.py PACK ge007hd.dat                    # the HD textures
+```
 
-## Repository
+The compiler is `pip install ziglang`; the static SDL2 all these ports use is built by [`build_sdl.sh`](https://github.com/jjjwelch/Diddy-Kong-Racing-X-AGSP/blob/agsp-arm-port/tools/arm/build_sdl.sh). `tools/arm/ge_conv.py` makes `ge007.dat` from your ROM (the Game Tool does it): it is git-ignored, and not to be shared.
 
-`src/` — engine and Visual Studio source · `tools/` — asset packer, build utilities, scripts · `images/` — preview and branding · `xbe/` — launchable XBE and initially empty `data/` folder · `docs/` — development and release notes.
+## Where it comes from
 
-**Development notes:** [Technical findings](docs/TECHNICAL_FINDINGS.md) · [Building from source](docs/BUILD_NOTES.md) · [Contributing](CONTRIBUTING.md) · [Licensing](LICENSING.md) · [Credits and third-party notices](THIRD_PARTY_NOTICES.md)
+[007xb](https://github.com/Darkone83/007xb) by Darkone83, built on the [GoldenEye 007 decompilation](https://github.com/n64decomp/007) and the [PC port](https://github.com/jkdansereau/goldeneye-pc-port). See [LICENSING.md](LICENSING.md) and [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-**Disclaimer:** Independent fan-made port. Not affiliated with or endorsed by Rare, Nintendo, Microsoft, or the James Bond / GoldenEye rights holders. All trademarks and original game content belong to their respective owners.
+The original README, about the Xbox version, is kept as [README.xbox.md](README.xbox.md).

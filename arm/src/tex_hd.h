@@ -7,7 +7,7 @@
 uint32_t tex_crc(const uint8_t *s, int siz, int w, int h, int stride, int turned);
 uint32_t tex_crc_palette(const uint8_t *s, int siz, int w, int h, int stride, const uint8_t *tlut);
 
-/* ---- the finer pictures themselves (tools/arm/hdpack.py makes their file). The file lies in the memory as it is: mapped, and read through once by a
+/* ---- the finer pictures themselves (tools/arm/hd_ge.py makes their file). The file lies in the memory as it is: mapped, and read through once by a
  * thread of its own, so a picture is there at once. */
 enum { HD_ETC1, HD_4444, HD_5551, HD_LA88, HD_ROW8 };
 typedef struct HdPic { uint32_t format, type; uint16_t w, h; uint8_t kind, levels; uint32_t bytes; const void *data; } HdPic;     /* format, type: OpenGL's */
