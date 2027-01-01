@@ -57,7 +57,9 @@ typedef struct GpuMat {
 #define GPU_FAINT  4                    /* an alpha that isn't 1 */
 #define GPU_OFFSET 8                    /* a colour for a black texel */
 typedef struct GpuRun { uint32_t first, count; uint16_t mat; uint8_t place, phase, needs; float z; } GpuRun;
-typedef struct GpuUpload { int32_t tex; uint16_t w, h; uint32_t format, type; void *data; } GpuUpload;        /* no data: away with it */
+/* no data: away with it. levels: the smaller copies are in the data too, so many in all (0: they are made); format GPU_ETC1: that, of `bytes` bytes */
+#define GPU_ETC1 0x8D64
+typedef struct GpuUpload { int32_t tex; uint16_t w, h; uint32_t format, type; void *data; uint8_t levels; } GpuUpload;
 
 #define GPU_MAX_VERTS 60000
 #define GPU_MAX_IDX   (3 * 40000)
