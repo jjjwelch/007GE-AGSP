@@ -60,7 +60,7 @@ extern "C" void GENativeVideo_TraceStage(int stage) { arm_log("stage %d\n", stag
 
 // ---- the sound: made by the game's own synthesizer as its sound thread describes it
 // What is put by: the game makes as much as it is told was played, and a little that is always there bridges a moment when its thread comes late.
-static int sSpare = 700;
+static int sSpare = 1100;
 extern "C" int GEAudio_IsReady(void) { return 1; }
 extern "C" void audioSetNextBuffer(const int16_t* pcm, uint32_t bytes) { arm_sound_put(pcm, bytes / 4); }
 extern "C" uint32_t audioGetAiLengthBytes(void) {
@@ -98,7 +98,7 @@ extern "C" int ge_main(void) {
     static XBArchive archive;
     const char* data = "ge007.dat";
 
-    sSpare = arm_cfg_int("audiospare", 700);
+    sSpare = arm_cfg_int("audiospare", 1100);
     GEGameInput_Reset();
     /* lanport, lanfind=a.b.c.d:port -- for a network that lets no broadcast through: where the other consoles are looked for */
     GE_LanInit((unsigned)arm_cfg_int("lanport", 0));

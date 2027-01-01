@@ -2,8 +2,22 @@
  * GU __sinf/__cosf and the original game's asin/acos/atan2 remain intact. */
 #include <math.h>
 float sqrtf(float x) { return (float)sqrt((double)x); }
+#if defined(GE_ARM)
+/* (the compiler makes a call of floorf out of the lines below) */
+float floorf(float x)
+{
+    if (x > -8388608.0f && x < 8388608.0f) { const float r = (float)(int)x; return r > x ? r - 1.0f : r; }
+    return x;
+}
+float ceilf(float x)
+{
+    if (x > -8388608.0f && x < 8388608.0f) { const float r = (float)(int)x; return r < x ? r + 1.0f : r; }
+    return x;
+}
+#else
 float floorf(float x) { return (float)floor((double)x); }
 float ceilf(float x) { return (float)ceil((double)x); }
+#endif
 float fabsf(float x) { return (float)fabs((double)x); }
 float fmodf(float x, float y) { return (float)fmod((double)x, (double)y); }
 long lroundf(float x) {

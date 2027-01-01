@@ -39,6 +39,9 @@ static char s_error[512] = "";
 static volatile int s_fatal = 0;
 static void (*s_fatalHook)(void) = 0;
 static int s_romdataReady = 0;
+#if defined(GE_ARM)
+extern "C" void arm_log(const char *fmt, ...);
+#endif
 static unsigned char s_eeprom[2048];
 static int s_eepromState = 0;
 static char s_eepromDirectory[260] = "";
@@ -831,7 +834,6 @@ static int EepromLoadLocked(void) {
     return 1;
 }
 #if defined(GE_ARM)
-extern "C" void arm_log(const char *fmt, ...);
 static pthread_mutex_t s_saveFile = PTHREAD_MUTEX_INITIALIZER;     /* one writer of the file at a time */
 static unsigned s_saveChanged = 0, s_saveWritten = 0;
 /* what has changed goes into the file; the game can go on with its copy meanwhile */
@@ -1374,6 +1376,14 @@ extern "C" int GENativePlatform_TraceIssue(const char *format, ...) {
     /* Do not open/create the persistent trace for ordinary profiler/status
      * snapshots. Return accepted as with suppressed routine tracing. */
     if (QuietRoutineIssue(format)) return 1;
+#endif
+#if defined(GE_ARM)
+    /* into the console's own log, a few of them */
+    static int told = 0;
+    char line[400];
+    va_list list; va_start(list, format); vsnprintf(line, sizeof(line), format, list); va_end(list);
+    if (__atomic_fetch_add(&told, 1, __ATOMIC_RELAXED) < 60) arm_log("issue: %s\n", line);
+    return 1;
 #endif
     va_list args; va_start(args, format);
     int ok = TraceV(format, args, 1);

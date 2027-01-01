@@ -35,7 +35,7 @@ def sources():
         if re.search(NOT, f): continue
         p = os.path.join(SRC, f.replace("\\", os.sep))
         yield p, "engine" if f.startswith("engine") or f.endswith(".c") else "host"
-    for p in sorted(glob.glob(os.path.join(ARM, "src", "*.c")) + glob.glob(os.path.join(ARM, "src", "*.cpp"))):
+    for p in sorted(glob.glob(os.path.join(ARM, "src", "*.c")) + glob.glob(os.path.join(ARM, "src", "*.cpp")) + glob.glob(os.path.join(ARM, "src", "*.S"))):
         # a file that looks into the game's own structures is compiled as the game is
         yield p, "engine" if re.match(r"(gfx|ge)_", os.path.basename(p)) and p.endswith(".c") else "arm"
 
@@ -44,8 +44,9 @@ def command(src, group, obj):
     cmd = ZIG + ["c++" if cxx else "cc"] + TARGET + COMMON + (["-std=gnu++17", "-fno-exceptions", "-fno-rtti", "-D_GNU_SOURCE"] if cxx else ["-std=gnu11"])
     inc = [os.path.join(ARM, "include"), os.path.join(ARM, "src")]
     if group == "engine":
-        cmd += LOOSE + ["-funsigned-char", "-fno-builtin", "-fcommon", "-include", os.path.join(ENG, "port", "include", "ge_xbox_compat.h"), "-include", os.path.join(ARM, "include", "arm_engine.h")]
+        cmd += LOOSE + ["-funsigned-char", "-fno-builtin-printf", "-fno-builtin-sprintf", "-fno-builtin-sinf", "-fno-builtin-cosf", "-fcommon", "-include", os.path.join(ENG, "port", "include", "ge_xbox_compat.h"), "-include", os.path.join(ARM, "include", "arm_engine.h")]
         cmd += ["-D" + d for d in DEFS]
+        if src.endswith("ge_xbox_math.c"): cmd += ["-fno-builtin"]       # fmodf from fmod: the compiler would make it a call of itself
         inc = [os.path.join(SRC, i) for i in ENGINE_INC] + inc
     else:
         cmd += ["-w", "-DGE_XBOX_NATIVE32=1", "-fsigned-char", "-D_GNU_SOURCE"]
