@@ -889,6 +889,7 @@ static void show(GpuFrame *f)
     pthread_mutex_lock(&sMu);
     sDrawMs += t1 - t0; sSwapMs += t2 - t1; sPicN++;
     pthread_mutex_unlock(&sMu);
+    arm_pace_done(PACE_DRAW);
 }
 
 static void *draw_thread(void *arg)

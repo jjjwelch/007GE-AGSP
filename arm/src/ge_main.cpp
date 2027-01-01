@@ -38,6 +38,7 @@ extern "C" int geNativeRunGraphics(void* commands, unsigned) {
         arm_fpu_setup();
     }
     gfx_picture(commands);
+    arm_pace_done(PACE_LIST);
     arm_picture_done();
     return 1;
 }

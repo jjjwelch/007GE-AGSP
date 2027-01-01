@@ -78,6 +78,13 @@
     #define MAIN_LOOP_TICK_INTERVAL (INTERVAL_INTER_MATH - 2688U) // 387,937
 
 #endif
+#if defined(GE_ARM)
+/* the console: a picture for each of the display's, or a steady one for every two (arm/src/arm_pace.c) */
+extern int arm_pace_fields(void);
+extern void arm_pace_picture(void);
+#undef MAIN_LOOP_TICK_INTERVAL
+#define MAIN_LOOP_TICK_INTERVAL ((u32)arm_pace_fields() * CYCLES_PER_FRAME - INTERVAL_INTER_MATH - 2688U)
+#endif
 
 /**
  * Copied from n64devkit\ultra\usr\src\pr\demos_old\simple\gfx.h
@@ -899,6 +906,9 @@ void bossMainloop(void)
 #endif
 
                             pendingGfx++;
+#if defined(GE_ARM)
+                            arm_pace_picture();
+#endif
 #if defined(GE_XBOX_NATIVE32)
                             if (nativeFirstFrame == 2)
                             {

@@ -21,6 +21,12 @@ void gfx_init(void);                                    /* gfx_arm.c */
 uint64_t arm_game_us(void);                             /* microseconds; the test build has its own */
 void arm_field_wait(void);                              /* until the next field */
 void arm_thread_name(const char *name);                 /* for the log */
+/* ---- how many pictures a second (arm_pace.c) */
+enum { PACE_GAME, PACE_LIST, PACE_DRAW, PACE_PARTS };
+int arm_pace_fields(void);                              /* of the display's 60ths, that a picture is to be shown: 1 or 2 */
+void arm_pace_picture(void);                            /* the game's thread has handed a picture's list over */
+void arm_pace_done(int part);                           /* a thread has done its part of a picture */
+
 void arm_picture_done(void);                            /* once a picture, after it is handed over */
 #ifdef __cplusplus
 }
