@@ -69,13 +69,15 @@ static double now_s(void)
 static float sCrop[4];                  /* x, y, w, h */
 static float sViewY = 10.0f, sViewH = 220.0f;           /* where the game's whole view was last */
 static float sAspS = 1.0f, sAspO;       /* x of clip space: (x + sAspO) * sAspS */
-static int sSplit;                      /* several players on this screen: every line is used */
+static int sSplit;                      /* several players on this screen: their views are the lines 10 to 230 */
 
 static void crop_set(void)
 {
     sCrop[0] = 0; sCrop[1] = 0; sCrop[2] = sNatW; sCrop[3] = sNatH;
-    if (sFill && !sSplit && sNatW < 330.0f) { sCrop[0] = 1.0f; sCrop[2] = sNatW - 2.0f; sCrop[1] = sViewY; sCrop[3] = sViewH; }
+    if (sFill && sNatW < 330.0f) { sCrop[0] = 1.0f; sCrop[2] = sNatW - 2.0f; sCrop[1] = sSplit ? 10.0f : sViewY; sCrop[3] = sSplit ? 220.0f : sViewH; }
 }
+
+static float sAspAt;                    /* mode 0x40: in proportion about this x of the N64's picture (a radar in a split view) */
 
 static void aspect_set(unsigned mode)
 {
@@ -83,6 +85,7 @@ static void aspect_set(unsigned mode)
 
     sAspS = mode & 0x70 ? wide : 1.0f;
     sAspO = (mode & 0x30) == 0x10 ? 1.0f - 1.0f / wide : (mode & 0x30) == 0x20 ? 1.0f / wide - 1.0f : 0.0f;
+    if ((mode & 0x70) == 0x40) sAspO = (sAspAt * 2.0f / sNatW - 1.0f) * (1.0f / wide - 1.0f);
 }
 
 static inline float into_w(void) { return sNatW; }
@@ -2149,7 +2152,8 @@ static void run_list(const Gfx *g, int depth)
 
             /* ---- what the ports add */
             case 0x3A:                  /* how the next things keep their proportions on a wide screen */
-                sGeoX = (sGeoX & w0 & 0xFFFFFF) | w1;
+                sGeoX = (sGeoX & w0 & 0xFFFFFF) | (w1 & 0xFFFF);
+                if (w1 >> 16) sAspAt = (float)(w1 >> 16);
                 aspect_set(sGeoX);
                 sDirty = 1;
                 break;

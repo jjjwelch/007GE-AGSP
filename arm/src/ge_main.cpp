@@ -3,6 +3,7 @@
 #include <pthread.h>
 #include <sched.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
 #include <sys/prctl.h>
 #include <sys/resource.h>
@@ -96,7 +97,15 @@ extern "C" int ge_main(void) {
 
     sSpare = arm_cfg_int("audiospare", 700);
     GEGameInput_Reset();
-    GE_LanInit(0u);
+    /* lanport, lanfind=a.b.c.d:port -- for a network that lets no broadcast through: where the other consoles are looked for */
+    GE_LanInit((unsigned)arm_cfg_int("lanport", 0));
+    {
+        const char* find = arm_cfg_str("lanfind", "");
+        const char* colon = strchr(find, ':');
+        char ip[24];
+        snprintf(ip, sizeof(ip), "%.*s", (int)(colon ? colon - find : (long)strlen(find)), find);
+        if (ip[0]) GE_LanSetDiscoveryAddress(ip, colon ? (unsigned)atoi(colon + 1) : GE_LAN_PORT);
+    }
     if (!archive.Open(data)) { arm_log("%s: %s\n", data, archive.Error()); return -1; }
     GE_LanSetContentFingerprint(archive.ContentFingerprint());
     if (!sRuntime.Init(archive, data)) { arm_log("start: %s\n", sRuntime.Error()); return -1; }

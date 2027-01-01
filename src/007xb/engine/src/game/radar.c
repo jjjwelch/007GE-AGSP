@@ -6,6 +6,7 @@
 #include "player.h"
 #include "othermodemicrocode.h"
 #include "image_bank.h"
+#include "hudaspect.h"
 
 
 /**
@@ -76,6 +77,10 @@ Gfx *display_red_blue_on_radar(Gfx *DL)
         start_left += 0xF;
     }
     
+#if defined(GE_ARM)
+    /* a circle on a wide screen too: in proportion, about its own middle */
+    if (portNativeAspect() > 1.3334f) gSPHudAspectEXT(DL++, 0x40 | (u32)start_left << 16);
+#endif
     texSelect(&DL, mpradarimages, 2, 0, 2);
 
     DL = microcode_constructor(DL);
@@ -193,6 +198,9 @@ Gfx *display_red_blue_on_radar(Gfx *DL)
         }
     }
 
+#if defined(GE_ARM)
+    if (portNativeAspect() > 1.3334f) gSPHudAspectEXT(DL++, GE_HUD_ASPECT_NONE);
+#endif
     return combiner_bayer_lod_perspective(DL);
 
     #undef RADAR_TOP_OFFSET

@@ -9231,7 +9231,7 @@ static void interface_menu_mp_lan_select(void)
     else if (confirm && row == 0)
     {
         s_frontLanNotice[0] = 0;
-        if (GE_LanHost("007xb game"))
+        if (GE_LanHost("GoldenEye"))
         {
             GE_LanPlayerOptions options;
             s32 i;
@@ -9395,8 +9395,8 @@ static Gfx *constructor_menu_mp_connection(Gfx *DL)
     DL = frontLanLine(DL, "LOCAL - split-screen", 140, frontLanRow(140,38,2) == 0,
         joyGetControllerCount() >= 2);
     DL = frontLanLine(DL, "LAN - linked consoles", 178, frontLanRow(140,38,2) == 1, TRUE);
-    DL = frontLanLine(DL, "LAN test: one player per console", 230, FALSE, TRUE);
-    DL = frontLanLine(DL, "2-4 players total. B: back", 250, FALSE, TRUE);
+    DL = frontLanLine(DL, "One player per console,", 230, FALSE, TRUE);
+    DL = frontLanLine(DL, "2-4 players in all", 250, FALSE, TRUE);
     return frontDrawCursor(frontAddPreviousTabText(DL));
 }
 

@@ -7,6 +7,7 @@
 extern "C" {
 #endif
 int arm_cfg_int(const char *key, int def);              /* ge007.ini (next to the program): key=value lines */
+const char *arm_cfg_str(const char *key, const char *def);
 void arm_log(const char *fmt, ...) __attribute__((format(printf, 1, 2)));       /* ge007.log; the last run's is ge007.prev.log */
 void arm_log_flush(void);
 uint64_t arm_now_ms(void);

@@ -16,6 +16,7 @@ static int s_lanLockReady=0,s_xnetReady=0,s_wsaReady=0;
 #include <time.h>
 #include <pthread.h>
 #include <ifaddrs.h>
+#include <net/if.h>
 static int s_lanSocket=-1;
 static pthread_mutex_t s_lanLock=PTHREAD_MUTEX_INITIALIZER;
 #endif
@@ -108,7 +109,34 @@ extern "C" int geLanPlatformOpen(unsigned port) {
     return 1;
 }
 extern "C" int geLanPlatformSend(unsigned ip,unsigned port,const void *data,unsigned bytes) {
-    struct sockaddr_in addr;Address(&addr,ip,port);
+    struct sockaddr_in addr;
+#if !defined(XBOX) && !defined(_XBOX)
+    /* To everyone: to each network's own broadcast address. Linux has no way for 255.255.255.255 unless there is a default route, which consoles on
+     * a switch of their own don't have; and with two networks it would take only one of them. */
+    if(ip==0xFFFFFFFFu){
+        static unsigned to[8],count=0,asked=0;
+        const unsigned now=geLanPlatformNow();
+        if(!asked||now-asked>2000u){
+            struct ifaddrs *list=NULL,*i;
+            asked=now|1u;count=0;
+            if(getifaddrs(&list)==0){
+                for(i=list;i&&count<8u;i=i->ifa_next)
+                    if(i->ifa_addr&&i->ifa_addr->sa_family==AF_INET&&(i->ifa_flags&IFF_UP)&&(i->ifa_flags&IFF_BROADCAST)&&i->ifa_broadaddr)
+                        to[count++]=ReadIP((const struct sockaddr_in*)i->ifa_broadaddr);
+                freeifaddrs(list);
+            }
+        }
+        if(count){
+            int sent=0;
+            for(unsigned i=0;i<count;++i){
+                Address(&addr,to[i],port);
+                if(sendto(s_lanSocket,(const char*)data,(int)bytes,0,(struct sockaddr*)&addr,sizeof(addr))==(int)bytes)sent=1;
+            }
+            return sent;
+        }
+    }
+#endif
+    Address(&addr,ip,port);
     int n=sendto(s_lanSocket,(const char*)data,(int)bytes,0,(struct sockaddr*)&addr,sizeof(addr));
     return n==(int)bytes;
 }

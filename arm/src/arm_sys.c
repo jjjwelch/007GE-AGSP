@@ -97,6 +97,15 @@ int arm_cfg_int(const char *key, int def)
     return def;
 }
 
+const char *arm_cfg_str(const char *key, const char *def)
+{
+    int i;
+
+    ini_load();
+    for (i = 0; i < sIniN; i++) if (strcmp(sIni[i].key, key) == 0) return sIni[i].val;
+    return def;
+}
+
 /* ---- the log: written by a background thread (a write to the SD card can take tens of milliseconds, and a frame
  * that logged would be a late one); the last run is kept as ge007.prev.log */
 static FILE *sLog;

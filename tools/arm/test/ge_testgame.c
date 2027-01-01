@@ -39,7 +39,21 @@ void T_picture(const void *list)
         if (n == 0) { fileValidateSaves(); fileSetCurrentFolder(0); }
         set_selected_difficulty(env("SB_DIFF", 0));
         lvlSetSelectedDifficulty(env("SB_DIFF", 0));
-        set_solo_and_ptr_briefing(stage);
+        if (getenv("SB_PLAYERS"))
+        {
+            extern s32 selected_num_players, game_length, gamemode, player_char[4], player_handicap[4];
+            extern void reset_mp_options_for_scenario(int), setMPWeaponSet(s32);
+            
+
+            gamemode = GAMEMODE_MULTI;
+            selected_num_players = env("SB_PLAYERS", 2);
+            reset_mp_options_for_scenario(env("SB_SCENARIO", 0));
+            setMPWeaponSet(env("SB_WEAPONS", 4));
+            set_selected_difficulty(DIFFICULTY_MULTI);
+            lvlSetSelectedDifficulty(DIFFICULTY_MULTI);
+            for (i = 0; i < 4; i++) { player_char[i] = i; player_handicap[i] = 5; }
+        }
+        else set_solo_and_ptr_briefing(stage);
         printf("TEST: level %d at %d\n", stage, gTestSwaps);
         bossSetLoadedStage(stage);
         at = pictures;
