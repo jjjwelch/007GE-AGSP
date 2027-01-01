@@ -208,6 +208,7 @@ static void tex_rehash(void)
 static uint32_t sModeH;
 static uint32_t sTexGen;                /* counts the times textures went: what is bound is looked up again */
 static int sDirty;                      /* anything a material is made of has changed */
+static unsigned sFine, sFineAsked, sFineKB;             /* (for the log) */
 
 /* the game wrote there: the textures made from it are looked at again before they are used */
 void gfx_wrote(const void *addr)
@@ -224,6 +225,8 @@ void gfx_forget(void)
 {
     int i;
 
+    if (sFine) arm_log("hd: %u of %u finer textures came, %u KB, for the scene that ends here\n", sFine, sFineAsked, sFineKB);
+    sFine = sFineAsked = sFineKB = 0;
     for (i = 0; i < sTexN; i++) tex_let_go(sTex[i].gpu);
     sTexN = 0;
     tex_rehash();
@@ -466,7 +469,6 @@ static uint32_t palette_at(int n, int four)
 
 extern u8 *g_VtxBuffers[3];             /* dyn.c: what the game makes anew for every picture */
 static int sTexLog, sHd;
-unsigned gGfxFine, gGfxFineAsked;       /* (for the log) */
 
 /* a finer picture for it, if there is one: it is asked for, and takes its place when it is there */
 static void finer(const Tex *x)
@@ -488,7 +490,7 @@ static void finer(const Tex *x)
     if (x->fmt == G_IM_FMT_RGBA && x->siz == G_IM_SIZ_16b && w == 16 && x->mh == 14) w = 14;    /* an explosion: its last two columns are what lies behind it */
     n = hd_find(tex_crc(s, x->siz, w, x->mh, (int)x->stride, x->plain), x->fmt, x->siz);
     free(own);
-    if (n >= 0) { hd_want(n, x->gpu, x->serial); gGfxFineAsked++; }
+    if (n >= 0) { hd_want(n, x->gpu, x->serial); sFineAsked++; }
 }
 
 /* those that have come, a few a picture */
@@ -508,7 +510,8 @@ static void finer_ones(void)
         upload(g.tex, g.w, g.h, how[g.kind].format, how[g.kind].type, g.data);
         sLevels = 0;
         bytes += g.bytes;
-        gGfxFine++;
+        sFine++;
+        sFineKB += g.bytes >> 10;
     }
 }
 

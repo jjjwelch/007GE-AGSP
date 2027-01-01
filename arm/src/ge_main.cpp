@@ -127,6 +127,6 @@ extern "C" int ge_main(void) {
         GEGameInput_PublishLanPhysical();
         GE_LanService();
         if (GENativePlatform_HasFatalError()) { usleep(300000); arm_log_flush(); sleep(3); return -1; }
-        usleep(4000);
+        usleep(GE_LanIsMatch() ? 4000 : 8000);      // (a match sends and waits for its packets here)
     }
 }

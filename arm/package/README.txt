@@ -18,6 +18,9 @@ If a network doesn't let the consoles find each other, put lanfind=ADDRESS in ge
 it is shown on the LAN page).
 
 ge007.dat was made from your own ROM on your own PC; do not share it.
+ge007hd.dat holds finer textures, made from the GoldenEye 007 HD pack by intermissionfb, GhostlyDark and dickalan
+(https://github.com/GhostlyDark/GoldenEye-007-HD). It is for your own use; without the file, or with hdtextures=0, the game has its
+own textures.
 Your progress is in ge007.eep.
 
 ge007.ini:
@@ -25,6 +28,7 @@ renderheight=720   lines the picture is drawn with: 720 is the sharpest, 480 is 
 renderwidth=0      how wide it is drawn, 0 = as the picture's shape asks for
 widescreen=1       1 = the picture fills a 16:9 screen, with more to see at the sides; 0 = the game's own 4:3 picture
 fps=0              pictures a second: 0 = 60 where the console manages it, else 30; or always 60, 30 or 20
+hdtextures=1       1 = the finer textures, if ge007hd.dat is there; 0 = the game's own
 audiolatency=60    the sound chip's own buffer, in milliseconds
 novsync=0          1 = don't wait for the television (the picture can tear)
 Delete a line to get the standard value.
