@@ -45,6 +45,7 @@ void T_picture(const void *list)
         at = pictures;
         n++;
     }
+    if (tour && (pictures - at == stay / 5 || pictures - at == stay / 2)) { snprintf(gTestName, sizeof(gTestName), "_l%02d", stage); gTestShoot = gTestSwaps + 2; }
     if (tour && pictures - at == stay - 6) { snprintf(gTestName, sizeof(gTestName), "_l%02d", stage); gTestShoot = gTestSwaps + 2; }
     if (getenv("SB_PICK") && sscanf(getenv("SB_PICK"), "%f %f", &x, &y) == 2)
     {

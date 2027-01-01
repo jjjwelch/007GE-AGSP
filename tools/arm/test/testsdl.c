@@ -2,7 +2,6 @@
  * qemu-arm in a game folder. What it does is set in the environment:
  *   SB_SHOT="every:from:to"  saves what is on the "screen" at those swaps as SB_SHOTDIR/fNNNNN.ppm    SB_SW, SB_SH  the screen's size
  *   SB_FRAMES=n              leaves after n swaps; SB_QUIT=n: Home is held then (the game's own way out)
- *   SB_LEVEL=n               once the menus are there, that level (0-42), with its own vehicle; SB_PLAYERS=n
  *   SB_PAD=file              made-up pads: lines "from to pad buttons(hex, 1 << SDL_CONTROLLER_BUTTON_x) leftx lefty rightx righty"
  *   SB_HEAT=1 (2: also straight on the screen)  every pixel drawn adds 1/255 of white: the picture is the number of times each was shaded
  *   SB_HEAT=4                every shader draws its number (out.txt has what they are)

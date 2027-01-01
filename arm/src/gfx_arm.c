@@ -1163,7 +1163,17 @@ static void material(int persp, int flat, int tile)
     need1 = c->stage >= GPU_X_MIX;
     if (need0)
     {
-        const int second = lod ? tile : tile + 1;       /* (the tiles after the first are the smaller copies of a texture) */
+        int second = tile + 1;
+
+        if (lod)
+        {
+            /* The tiles after the first are the smaller copies of a texture, which the chip has its own of. But the first can also be a finer grain for
+             * what is very near (G_TD_DETAIL), and the texture itself the second: it isn't half as big then, or of another kind. */
+            const Tile *a = &sTile[tile & 7], *b = &sTile[(tile + 1) & 7];
+
+            if (tile < 7 && (sModeH & (2 << G_MDSFT_TEXTDETAIL)) && b->tmem != a->tmem && b->line && (b->fmt != a->fmt || b->siz != a->siz || (b->ms >= a->ms && b->mt >= a->mt && b->ms > 1))) tile++;
+            second = tile;
+        }
         const int n0 = c->swap ? second : tile, n1 = c->swap ? tile : second;
 
         if (tile_look(n0, &l0)) t0 = l0.t;
