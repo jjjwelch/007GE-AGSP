@@ -1820,7 +1820,7 @@ Gfx *constructor_menu01_nintendo(Gfx *DL)
         matrix_4x4_copy(&tmpMtx, &ninlogoMtxf);
     }
 
-#if defined(GE_XBOX_NATIVE32)
+#if defined(GE_XBOX_NATIVE32) && !defined(GE_ARM) /* (the cartridge's own model is drawn here) */
     /* The custom mesh replaces this draw only; original timer/music and
        interface_menu01_nintendo still own the whole screen lifecycle. */
     return geNativeLogoEmit(DL,ninLogoRotRate,nativeLogoScale,

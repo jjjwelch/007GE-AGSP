@@ -235,7 +235,8 @@ static void *convert(const uint8_t *s, int fmt, int siz, int w, int h, int strid
         uint32_t *d = malloc(n * 4), a = 0xFFFFFFFFu;
 
         if (d == NULL) return NULL;
-        for (y = 0; y < h; y++) memcpy(d + y * w, s + y * stride, w * 4);
+        for (y = 0; y < h; y++)             /* (the game keeps these as numbers, red in the highest byte) */
+            for (x = 0; x < w; x++) { uint32_t v; memcpy(&v, s + y * stride + x * 4, 4); d[y * w + x] = __builtin_bswap32(v); }
         for (i = 0; i < n; i++) a &= d[i];
         *opaque = a >> 24 == 255;
         *format = GL_RGBA;
@@ -395,7 +396,7 @@ static void *repeated(void *data, int mw, int mh, int w, int h, int pw, int ph, 
 typedef struct Tile { uint8_t fmt, siz, pal, cs, ct, ms, mt, ss, st; uint16_t line, tmem; float uls, ult, lrs, lrt; } Tile;
 static Tile sTile[8];
 static struct { uint32_t addr; uint8_t siz, fmt; uint16_t width; } sTimg;
-static uint32_t sTlut[16];
+static uint32_t sTlut[16], sTlutBytes;  /* where each sixteen colours are; what the last load brought */
 typedef struct Load { uint32_t addr, stride, bytes; uint16_t tmem; uint8_t fmt, turned; } Load;         /* stride 0: a whole block, its rows are the tile's */
 static Load sLoad[8];
 static unsigned sLoadAt;
@@ -417,17 +418,18 @@ static uint32_t added_up(const uint8_t *p, uint32_t n)
     return vget_lane_u32(b, 0) * 31u + vget_lane_u32(b, 1);
 }
 
-/* a palette's sum, worked out once a picture */
-static uint32_t palette_sum(uint32_t tlut, int four)
+/* a palette's sum (of the colours that were loaded), worked out once a picture */
+static uint32_t palette_sum(uint32_t tlut, uint32_t bytes)
 {
-    static struct { uint32_t tlut, pic, sum; } was[64];
+    static struct { uint32_t tlut, bytes, pic, sum; } was[64];
     const unsigned at = (tlut >> 5 ^ tlut >> 11) & 63;
 
-    if (was[at].tlut != tlut + (uint32_t)four || was[at].pic != sPic)
+    if (was[at].tlut != tlut || was[at].bytes != bytes || was[at].pic != sPic)
     {
-        was[at].tlut = tlut + (uint32_t)four;
+        was[at].tlut = tlut;
+        was[at].bytes = bytes;
         was[at].pic = sPic;
-        was[at].sum = added_up((const uint8_t *)tlut, four ? 32 : 512);
+        was[at].sum = added_up((const uint8_t *)tlut, bytes);
     }
     return was[at].sum;
 }
@@ -578,7 +580,7 @@ static int tile_look(int number, Look *l)
         k.tlut = palette_at(k.siz == G_IM_SIZ_4b ? t->pal : 0, k.siz == G_IM_SIZ_4b);
         if (!THERE(k.tlut)) return 0;
         k.ia = (sModeH & (3 << G_MDSFT_TEXTLUT)) == G_TT_IA16;
-        k.palSum = palette_sum(k.tlut, k.siz == G_IM_SIZ_4b) + k.ia;
+        k.palSum = palette_sum(k.tlut, k.siz == G_IM_SIZ_4b ? sTlutBytes < 32 ? sTlutBytes : 32 : sTlutBytes) + k.ia;
     }
     if (geNativeAddressIsNativeImage(k.addr)) { k.image = 1; k.turned = from->turned && k.siz != G_IM_SIZ_32b && !(k.stride & 7); }
     /* what the game draws into memory itself is looked at every time; what it loads, now and then (a place can come to hold another texture) */
@@ -1980,12 +1982,17 @@ static void load_tile(uint32_t w0, uint32_t w1)
     t->uls = w0 >> 12 & 0xFFF; t->ult = w0 & 0xFFF; t->lrs = w1 >> 12 & 0xFFF; t->lrt = w1 & 0xFFF;
 }
 
-static void load_tlut(uint32_t w1)
+/* (the game keeps a palette behind the texels it is for, and has it loaded as a piece of the same picture) */
+static void load_tlut(uint32_t w0, uint32_t w1)
 {
-    const unsigned first = ((unsigned)sTile[w1 >> 24 & 7].tmem - 256u) >> 4, n = ((w1 >> 14 & 0x3FF) + 1 + 15) >> 4;
+    const uint32_t s0 = w0 >> 14 & 0x3FF, t0 = w0 >> 2 & 0x3FF, s1 = w1 >> 14 & 0x3FF, t1 = w1 >> 2 & 0x3FF;
+    const unsigned first = ((unsigned)sTile[w1 >> 24 & 7].tmem - 256u) >> 4, n = ((s1 - s0 + 1) * (t1 - t0 + 1) + 15) >> 4;
+    const uint32_t at = sTimg.addr + (sTimg.width * t0 + s0) * 2;
     unsigned i;
 
-    for (i = 0; i < n && first + i < 16; i++) sTlut[first + i] = sTimg.addr + i * 32;
+    for (i = 0; i < n && first + i < 16; i++) sTlut[first + i] = at + i * 32;
+    sTlutBytes = (s1 - s0 + 1) * (t1 - t0 + 1) * 2;
+    if (sTlutBytes > 512) sTlutBytes = 512;
     sDirty = 1;
 }
 
@@ -2136,6 +2143,7 @@ static void run_list(const Gfx *g, int depth)
                 aspect_set(sGeoX);
                 sDirty = 1;
                 break;
+            case 0x44:                  /* (the depth buffer, before the first thing that has a depth is drawn: it is clear) */
             case 0x46: break;           /* (the size of the HUD: it stays the game's) */
             case G_XBOX_MP_VI_CANVAS_EXT:
             {
@@ -2191,7 +2199,7 @@ static void run_list(const Gfx *g, int depth)
                 break;
             }
             case G_LOADTILE: load_tile(w0, w1); break;
-            case G_LOADTLUT: load_tlut(w1); break;
+            case G_LOADTLUT: load_tlut(w0, w1); break;
             case G_TEXRECT:
             case G_TEXRECTFLIP:
                 texrect((w1 >> 12 & 0xFFF) * 0.25f, (w1 & 0xFFF) * 0.25f, (w0 >> 12 & 0xFFF) * 0.25f, (w0 & 0xFFF) * 0.25f, w1 >> 24 & 7,
