@@ -1018,7 +1018,7 @@ static void comb_make(Comb *c, int two, int fogged, int alpha)
 static Comb sCombs[COMBS];
 static const Comb *comb_of(int two, int fogged, int alpha)
 {
-    const uint32_t key[7] = { sCc0, sCc1, (uint32_t)two | (uint32_t)fogged << 1 | (uint32_t)alpha << 2 | (uint32_t)sPrimLod << 8, sPrim, sEnv, 0, 0 };
+    const uint32_t key[7] = { sCc0, sCc1, (uint32_t)(two & 3) | (uint32_t)fogged << 2 | (uint32_t)alpha << 3 | (uint32_t)sPrimLod << 8, sPrim, sEnv, 0, 0 };
     uint32_t h = 0;
     Comb *c;
     int i;
