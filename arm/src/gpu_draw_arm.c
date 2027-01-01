@@ -706,7 +706,7 @@ static void other(const GpuFrame *f, const GpuMat *m)
         into(f, 0);
         bind_tex(0, sTex[n]);
         if (sUnit != 0) { glActiveTexture(GL_TEXTURE0); sUnit = 0; }
-        glCopyTexSubImage2D(GL_TEXTURE_2D, 0, 0, 0, m->sc[2] * sPicW / sDispW, m->sc[3] * sPicH / sDispH, sFbs[n].w, sFbs[n].h);
+        glCopyTexImage2D(GL_TEXTURE_2D, 0, GL_RGB, m->sc[2] * sPicW / sDispW, m->sc[3] * sPicH / sDispH, sFbs[n].w, sFbs[n].h, 0);      /* (the screen may have no alpha, and then none can be asked of it) */
     }
     else if (m->op == GPU_OP_READ && sFbs[n].tex)
     {
