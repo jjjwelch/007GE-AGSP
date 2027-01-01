@@ -356,6 +356,17 @@ Gfx *skyRender(Gfx *gdl)
     }
 #endif
 
+#if defined(GE_ARM)
+    /* the watch fills the 4:3 middle; beside it the wide picture stays black instead of showing the sky's colour */
+    if (getPlayerCount() == 1 && g_CurrentPlayer->watch_animation_state == WATCH_ANIMATION_0x5)
+    {
+        gDPSetCycleType(gdl++, G_CYC_FILL);
+        gdl = viSetFillColor(gdl, 0, 0, 0);
+        gDPFillRectangle(gdl++, viGetViewLeft(), viGetViewTop(), viGetViewLeft() + viGetViewWidth() - 1, viGetViewTop() + viGetViewHeight() - 1);
+        gDPPipeSync(gdl++);
+        return gdl;
+    }
+#endif
     if (!fogGetCurrentEnvironmentp()->Clouds)
     {
         if (getPlayerCount() == 1)

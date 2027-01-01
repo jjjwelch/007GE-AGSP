@@ -21,7 +21,7 @@ for o in open(os.path.join(A.OUT, "link", "objs.txt")).read().split("\n"):
     if o.endswith("/ge_main.cpp.o"): red = ["--redefine-sym", "gfx_picture=T_picture"]
     if red:
         n = os.path.join(W, os.path.basename(o))
-        if not os.path.isfile(n) or os.path.getmtime(n) < os.path.getmtime(o): subprocess.check_call(["arm-linux-gnueabihf-objcopy"] + red + [o, n])
+        if not os.path.isfile(n) or os.path.getmtime(n) < max(os.path.getmtime(o), os.path.getmtime(os.path.join(HERE, "testsdl.c"))): subprocess.check_call(["arm-linux-gnueabihf-objcopy"] + red + [o, n])
         o = n
     objs.append(o)
 shim = os.path.join(W, "gl_shim.o"); subprocess.check_call(["arm-linux-gnueabihf-objcopy"] + sdl + [os.path.join(A.OUT, "link", "gl_shim.o"), shim])

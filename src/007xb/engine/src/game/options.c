@@ -536,7 +536,7 @@ s32 nativeControlStyleStep(s32 type, s32 direction, s32 allowDual)
 
 u8 *nativeControlStyleName(s32 type)
 {
-    if (type == CONTROLLER_CONFIG_HALO) return (u8 *)"1.5 Halo\n";
+    if (type == CONTROLLER_CONFIG_HALO) return (u8 *)"1.5 Two sticks\n";
     if (type < CONTROLLER_CONFIG_HONEY || type > CONTROLLER_CONFIG_GOODHEAD)
         type = CONTROLLER_CONFIG_HONEY;
     return langGet(game_control_styles[type * 10]);
@@ -3526,14 +3526,14 @@ static Gfx *draw_native_halo_controls(Gfx *gdl)
     static const char *rows[] = {
         "LEFT STICK    MOVE / STRAFE\n",
         "RIGHT STICK   LOOK / TURN\n",
-        "RT            FIRE\n",
-        "LT            AIM / ZOOM\n",
-        "X             USE / RELOAD\n",
-        "Y / B         NEXT / PREV WEAPON\n",
+        "L2 / R2       FIRE\n",
+        "L1 / R1       AIM / ZOOM\n",
+        "SQUARE - X    USE / RELOAD\n",
+        "TRIANGLE - Y  NEXT WEAPON\n",
+        "CIRCLE - B    PREV WEAPON\n",
         "LEFT CLICK    HOLD TO CROUCH\n",
         "D-PAD UP/DOWN SCOPE ZOOM\n",
-        "X + Y         DETONATE MINES\n",
-        "START         WATCH / PAUSE\n"
+        "SQ+TRI - X+Y  DETONATE MINES\n"
     };
     s32 i, x, y, height, width;
     gdl = microcode_constructor(gdl);

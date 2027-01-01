@@ -259,7 +259,11 @@ s32 dword_CODE_bss_800697A4;
 s32 player_handicap[MAX_PLAYER_COUNT];
 
 //CODE.bss:800697B8
+#if defined(GE_ARM)
+s32 controlstyle_player[MAX_PLAYER_COUNT] = { CONTROLLER_CONFIG_HALO, CONTROLLER_CONFIG_HALO, CONTROLLER_CONFIG_HALO, CONTROLLER_CONFIG_HALO };
+#else
 s32 controlstyle_player[MAX_PLAYER_COUNT];
+#endif
 
 //CODE.bss:800697C8
 s32 highlight_players;
@@ -9460,7 +9464,7 @@ static Gfx *constructor_menu_mp_lan_lobby(Gfx *DL)
         const GE_LanPlayerOptions *p = &config.player[slot];
         const char *style;
         s32 character = p->character >= 0 && p->character < 64 ? p->character : 0;
-        style = p->control_style == CONTROLLER_CONFIG_HALO ? "1.5 Halo"
+        style = p->control_style == CONTROLLER_CONFIG_HALO ? "1.5 Two Sticks"
             : p->control_style == CONTROLLER_CONFIG_SOLITARE ? "1.2 Solitaire"
             : p->control_style == CONTROLLER_CONFIG_KISSY ? "1.3 Kissy"
             : p->control_style == CONTROLLER_CONFIG_GOODNIGHT ? "1.4 Goodnight" : "1.1 Honey";

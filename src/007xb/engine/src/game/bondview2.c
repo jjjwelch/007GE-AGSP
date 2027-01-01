@@ -5091,6 +5091,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
     s32 nativeHalo;
     s32 nativeHaloReady;
     s32 nativeHaloLegacyFallback;
+    s32 inputStyle;             /* the controls that are really used */
 #endif
 
     s8 player_joyGetStickX; // sp11F
@@ -5237,7 +5238,9 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
      * old path previously produced an empty MoveData frame. Use the existing
      * 1.x input mapping until sideband resumes; do not bypass camera locks. */
     nativeHaloLegacyFallback = nativeHalo && !nativeHaloReady
+#if !defined(GE_ARM)        /* also a player on his own, when his pad has only one stick */
         && getPlayerCount() >= 2
+#endif
         && g_CurrentPlayer->cameramode == 0
         && g_CurrentPlayer->watch_animation_state == WATCH_ANIMATION_0x0
         && !g_CurrentPlayer->bonddead
@@ -5246,10 +5249,11 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         && disablePlayerActionsWhenPausedOrInMpMenu()
         && g_stopPlayFlag == 0 && g_gameOverFlag == 0
         && !nativeXboxInput.connected;
+    inputStyle = nativeHaloLegacyFallback ? CONTROLLER_CONFIG_HONEY : cur_player_get_control_type();
     if (nativeHaloLegacyFallback) {
         static u8 s_mpHaloInputWarned[4] = {0, 0, 0, 0};
         s32 pnum = get_cur_playernum();
-        if (pnum >= 0 && pnum < 4 && !s_mpHaloInputWarned[pnum]) {
+        if (pnum >= 0 && pnum < 4 && getPlayerCount() >= 2 && !s_mpHaloInputWarned[pnum]) {
             s_mpHaloInputWarned[pnum] = 1;
             fprintf(stderr, "WARNING MP HALO native sideband missing player=%d; legacy input fallback active\n", pnum);
         }
@@ -5275,10 +5279,10 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         }
         else
 #endif
-        if (cur_player_get_control_type() == CONTROLLER_CONFIG_DOMINO /* 2.3 */
-            || cur_player_get_control_type() == CONTROLLER_CONFIG_GOODHEAD /* 2.4 */
-            || cur_player_get_control_type() == CONTROLLER_CONFIG_GALORE /* 2.2 */
-            || cur_player_get_control_type() == CONTROLLER_CONFIG_PLENTY /* 2.1 */
+        if (inputStyle == CONTROLLER_CONFIG_DOMINO /* 2.3 */
+            || inputStyle == CONTROLLER_CONFIG_GOODHEAD /* 2.4 */
+            || inputStyle == CONTROLLER_CONFIG_GALORE /* 2.2 */
+            || inputStyle == CONTROLLER_CONFIG_PLENTY /* 2.1 */
             )
         {
             player_joyGetStickX = joyGetStickX(get_cur_playernum() + getPlayerCount());
@@ -5314,7 +5318,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
             }
 
             /* 2.1 and 2.3 */
-            if (cur_player_get_control_type() == CONTROLLER_CONFIG_PLENTY || (cur_player_get_control_type() == CONTROLLER_CONFIG_DOMINO))
+            if (inputStyle == CONTROLLER_CONFIG_PLENTY || (inputStyle == CONTROLLER_CONFIG_DOMINO))
             {
                 moveData.analogStrafe = adjustedStickX;
                 moveData.analogPitch = tmpc2sticky;
@@ -5334,7 +5338,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
             }
 
             /* 2.1 and 2.2 */
-            if (cur_player_get_control_type() == CONTROLLER_CONFIG_PLENTY || cur_player_get_control_type() == CONTROLLER_CONFIG_GALORE)
+            if (inputStyle == CONTROLLER_CONFIG_PLENTY || inputStyle == CONTROLLER_CONFIG_GALORE)
             {
                 sp104 = (player_joyGetButtons & Z_TRIG) != 0;
                 sp100 = ((player_joyGetButtons & ~copy_prev_buttons_pressed) & Z_TRIG) != 0;
@@ -5534,8 +5538,8 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
         else
         {
             /* 1.3 and 1.4 */
-            if (cur_player_get_control_type() == CONTROLLER_CONFIG_KISSY
-                || cur_player_get_control_type() == CONTROLLER_CONFIG_GOODNIGHT)
+            if (inputStyle == CONTROLLER_CONFIG_KISSY
+                || inputStyle == CONTROLLER_CONFIG_GOODNIGHT)
             {
                 shootButtons = A_BUTTON;
                 aimButtons = Z_TRIG;
@@ -5567,8 +5571,8 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                     moveData.canManualAim = g_CurrentPlayer->insightaimmode;
 
                     /* 1.2 and 1.4 */
-                    if (cur_player_get_control_type() == CONTROLLER_CONFIG_SOLITARE
-                        || cur_player_get_control_type() == CONTROLLER_CONFIG_GOODNIGHT)
+                    if (inputStyle == CONTROLLER_CONFIG_SOLITARE
+                        || inputStyle == CONTROLLER_CONFIG_GOODNIGHT)
                     {
                         if ((buttons & (L_JPAD | L_CBUTTONS)) != 0)
                         {
@@ -5790,7 +5794,7 @@ void bondviewProcessInput(s8 stick_x, s8 stick_y, u16 buttons, u16 oldbuttons)
                 && ((buttons & invButtons) == 0);
 
             /* 1.2 and 1.4 */
-            if (cur_player_get_control_type() == CONTROLLER_CONFIG_SOLITARE || cur_player_get_control_type() == CONTROLLER_CONFIG_GOODNIGHT)
+            if (inputStyle == CONTROLLER_CONFIG_SOLITARE || inputStyle == CONTROLLER_CONFIG_GOODNIGHT)
             {
                 moveData.disableLookAhead = 1;
             }

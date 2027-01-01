@@ -82,7 +82,7 @@ static void Pads(void) {
         x.move_x = p.lx; x.move_y = p.ly;
         x.look_x = p.rx; x.look_y = p.ry;
         x.connected = 1;
-        GEGameInput_UpdateXbox((unsigned)i, 1, p.buttons, p.x, p.y, &x);
+        GEGameInput_UpdateXbox((unsigned)i, 1, p.buttons, p.x, p.y, p.two ? &x : nullptr);
     }
 }
 

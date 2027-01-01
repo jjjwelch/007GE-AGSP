@@ -62,6 +62,7 @@ int TS_NumJoysticks(void) { vpad(0); return vpads; }
 const char* TS_JoystickNameForIndex(int i) { return i < env("SB_STOCK", 0) ? "ShanWan Twin USB Joystick" : "test pad"; }
 Uint16 TS_JoystickGetDeviceVendor(int i) { return i < env("SB_STOCK", 0) ? 0x20bc : 1; } Uint16 TS_JoystickGetDeviceProduct(int i) { return 1; }
 SDL_bool TS_IsGameController(int i) { return SDL_TRUE; }
+SDL_bool TS_GameControllerHasAxis(SDL_GameController* g, SDL_GameControllerAxis a) { return !getenv("SB_ONESTICK"); }
 SDL_GameController* TS_GameControllerOpen(int i) { return (SDL_GameController*)(intptr_t)(i + 1); }
 void TS_GameControllerClose(SDL_GameController* g) {} void TS_JoystickClose(SDL_Joystick* g) {} void TS_JoystickUpdate(void) {}
 SDL_Joystick* TS_GameControllerGetJoystick(SDL_GameController* g) { return (SDL_Joystick*)g; }

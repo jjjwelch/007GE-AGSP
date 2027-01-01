@@ -109,21 +109,45 @@ static int axis(int v)
     return v < 0 ? -m : m;
 }
 
-/* what is held of the pad itself, by the names of an Xbox pad's buttons (ge_native_input.h's bits): the two-stick controls read these */
-static uint32_t held(Src *s)
+/* the same button is not given something to do by the map already */
+static int is_free(const Map *m, const char *t)
 {
-    static const struct { const char *t; uint32_t bit; } B[] = {
-        { "a", 1 << 0 }, { "b", 1 << 1 }, { "x", 1 << 2 }, { "y", 1 << 3 }, { "lb", 1 << 4 }, { "rb", 1 << 5 }, { "lt", 1 << 6 }, { "rt", 1 << 7 }, { "start", 1 << 8 },
-        { "back", 1 << 9 }, { "ls", 1 << 10 }, { "rs", 1 << 11 }, { "du", 1 << 12 }, { "dd", 1 << 13 }, { "dl", 1 << 14 }, { "dr", 1 << 15 },
-    };
-    uint32_t r = 0;
-    size_t i;
+    int a, i, k;
 
-    if (!s->gc) return 0;
-    for (i = 0; i < sizeof(B) / sizeof(B[0]); i++) if (tok_down(s, B[i].t)) r |= B[i].bit;
-    if (r & 1 << 4) r |= 1 << 6;        /* the shoulder buttons do what the triggers do: aim and fire */
-    if (r & 1 << 5) r |= 1 << 7;
+    for (a = 0; a < NACT; a++)
+    {
+        if (!(sActs[a].mask & (PM_A | PM_B | PM_Z | PM_L | PM_R | PM_START))) continue;
+        for (i = 0; i < m->act[a].n; i++) for (k = 0; k < m->act[a].c[i].n; k++) if (!strcmp(m->act[a].c[i].tok[k], t)) return 0;
+    }
+    return 1;
+}
+
+/* The two-stick controls read a pad by the names of an Xbox pad's buttons (ge_native_input.h's bits): X use and reload, Y and B the next and the last
+ * weapon, LT aim, RT fire, the left stick's click crouch, up and down the sight's zoom. What the map (buttons.txt) makes B, A, L or R and Z does these
+ * first; the pad's Y, B and stick click add what is left, unless the map uses them. */
+static uint32_t two_stick_buttons(const Src *s, unsigned act)
+{
+    const Map *m = &sMap[s->kind];
+    uint32_t r = 0;
+
+    if (act & PM_B) r |= 1 << 2;
+    if (act & PM_A) r |= 1 << 3;
+    if (act & (PM_L | PM_R)) r |= 1 << 6;
+    if (act & PM_Z) r |= 1 << 7;
+    if (act & PM_START) r |= 1 << 8;
+    if (act & PM_DU) r |= 1 << 12;
+    if (act & PM_DD) r |= 1 << 13;
+    if (!s->gc) return r;
+    if (tok_down(s, "y") && is_free(m, "y")) r |= 1 << 3;
+    if (tok_down(s, "b") && is_free(m, "b")) r |= 1 << 1;
+    if (tok_down(s, "ls") && is_free(m, "ls")) r |= 1 << 10;
     return r;
+}
+
+static int two_sticks(const Src *s)
+{
+    if (s->stock) return 0;
+    return s->gc ? SDL_GameControllerHasAxis(s->gc, SDL_CONTROLLER_AXIS_RIGHTX) : SDL_JoystickNumAxes(s->js) >= 4;
 }
 
 /* player n's pad, 0..3: what it holds as N64 buttons and the stick, and as itself */
@@ -149,7 +173,8 @@ int arm_pad_read(int n, GePad *p)
     src_stick(s, sMap[s->kind].stick, &x, &y);
     p->x = (int8_t)axis(x);
     p->y = (int8_t)-axis(y);
-    p->pad = held(s);
+    p->pad = two_stick_buttons(s, act);
+    p->two = (uint8_t)two_sticks(s);
     stick_xy(s, 0, &x, &y);
     p->lx = (int8_t)axis(x); p->ly = (int8_t)-axis(y);
     stick_xy(s, 1, &x, &y);
