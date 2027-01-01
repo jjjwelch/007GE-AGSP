@@ -9,6 +9,7 @@
 #include <sys/resource.h>
 #include <sys/stat.h>
 #include <sys/syscall.h>
+#include <time.h>
 #include <unistd.h>
 #include "arm.h"
 #include "tex_hd.h"
@@ -76,13 +77,29 @@ static const uint8_t *sFile;
 static size_t sBytes;
 static int sN;
 
+static volatile uint32_t sQuiet;        /* until then (ms) the card is the game's */
+static volatile int sReading;
+
+static uint32_t now_ms(void)
+{
+    struct timespec t;
+
+    clock_gettime(CLOCK_MONOTONIC, &t);
+    return (uint32_t)t.tv_sec * 1000u + (uint32_t)(t.tv_nsec / 1000000);
+}
+
 static void *read_through(void *none)
 {
     volatile uint8_t sum = 0;
-    size_t i;
+    size_t i, k;
 
     setpriority(PRIO_PROCESS, (id_t)syscall(SYS_gettid), 5);            /* the game comes first */
-    for (i = 0; i < sBytes; i += 4096) sum = (uint8_t)(sum + sFile[i]);
+    for (i = 0; i < sBytes; i += 256u << 10)    /* a piece at a time, and only while nobody waits for the card: it does one thing after the other */
+    {
+        while ((int32_t)(sQuiet - now_ms()) > 0) { const struct timespec t = { 0, 40000000 }; nanosleep(&t, NULL); }
+        for (k = i; k < sBytes && k < i + (256u << 10); k += 4096) sum = (uint8_t)(sum + sFile[k]);
+    }
+    sReading = 0;
     return none;
 }
 
@@ -124,7 +141,8 @@ int hd_open(const char *file)
             (e->kind != HD_ROW8 && e->bytes != must_have(e))) { arm_log("hd: %s is damaged\n", file); return 0; }
     }
     sN = (int)head[2];
-    madvise(m, sBytes, MADV_SEQUENTIAL);
+    sQuiet = now_ms() + 4000;           /* (the game's own start) */
+    sReading = 1;
     pthread_attr_init(&a);
     pthread_attr_setstacksize(&a, 64 * 1024);
     pthread_attr_setdetachstate(&a, PTHREAD_CREATE_DETACHED);
@@ -147,6 +165,13 @@ int hd_find(uint32_t crc, int fmt, int siz, HdPic *p)
         {
             p->format = how[e->kind].format; p->type = how[e->kind].type;
             p->w = e->w; p->h = e->h; p->kind = e->kind; p->levels = e->levels; p->bytes = e->bytes; p->data = sFile + e->at;
+            if (sReading)               /* on its way from the card by the time the chip's side wants it */
+            {
+                const size_t from = e->at & ~4095u;
+
+                sQuiet = now_ms() + 300;
+                madvise((void *)(sFile + from), e->at + e->bytes - from, MADV_WILLNEED);
+            }
             return 1;
         }
         if (e->crc < crc || (e->crc == crc && (e->fmt < fmt || (e->fmt == fmt && e->siz < siz)))) a = m + 1;
