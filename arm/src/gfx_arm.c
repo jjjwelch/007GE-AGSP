@@ -1760,8 +1760,9 @@ typedef struct Cut { float32x4_t c; float u, v; float32x4_t col, ofs; uint32_t r
 
 static inline float32x4_t from_bytes(uint32_t v) { return vcvtq_f32_u32(vmovl_u16(vget_low_u16(vmovl_u8(vreinterpret_u8_u32(vdup_n_u32(v)))))); }
 
-/* a triangle that reaches behind the near plane (z = -w, and w = 1 for what has none): its part in front */
-static void triangle_cut(const Cut *t)
+/* A triangle that reaches behind the near plane (z = -w, and w = 1 for what has none): its part in front. `nearer`: the part between the eye and the
+ * plane, as near as the depth goes. */
+static void triangle_part(const Cut *t, int nearer)
 {
     Cut p[2][8];
     int n = 3, at = 0, plane, i;
@@ -1780,8 +1781,9 @@ static void triangle_cut(const Cut *t)
         for (i = 0; i < n; i++)
         {
             const Cut *x = &a[i], *y = &a[(i + 1) % n];
-            const float dx = plane ? vgetq_lane_f32(x->c, 3) - 1.0f : vgetq_lane_f32(x->c, 2) + vgetq_lane_f32(x->c, 3);
-            const float dy = plane ? vgetq_lane_f32(y->c, 3) - 1.0f : vgetq_lane_f32(y->c, 2) + vgetq_lane_f32(y->c, 3);
+            const float least = nearer ? 0.25f : 1.0f, side = nearer ? -1.0f : 1.0f;
+            const float dx = plane ? vgetq_lane_f32(x->c, 3) - least : (vgetq_lane_f32(x->c, 2) + vgetq_lane_f32(x->c, 3)) * side;
+            const float dy = plane ? vgetq_lane_f32(y->c, 3) - least : (vgetq_lane_f32(y->c, 2) + vgetq_lane_f32(y->c, 3)) * side;
 
             if (dx >= 0.0f) o[m++] = *x;
             if ((dx >= 0.0f) != (dy >= 0.0f))
@@ -1811,6 +1813,7 @@ static void triangle_cut(const Cut *t)
         needs |= needs_of(col[i], ofs[i]);
     }
     if (sF->ni + 3 * 8 > GPU_MAX_IDX || sF->nv + 8 > GPU_MAX_VERTS || (r = run_get(needs)) == NULL) { gGfxDropped++; return; }
+    if (nearer) for (i = 0; i < n; i++) p[at][i].c = vsetq_lane_f32(vgetq_lane_f32(p[at][i].c, 3) * -0.999999f, p[at][i].c, 2);
     for (i = 0; i < n; i++) id[i] = vertex_put(p[at][i].c, p[at][i].u, p[at][i].v, col[i], ofs[i]);
     for (i = 2; i < n; i++)
     {
@@ -1821,6 +1824,16 @@ static void triangle_cut(const Cut *t)
         r->count += 3;
     }
     r->z = -1.0f;                       /* it reaches the camera */
+}
+
+/* Bond can stand so close to a wall that it reaches through the near plane, in a wide view more than in the N64's: there is no hole in it then. The films'
+ * cameras, which fly through things, are left as they are. */
+extern int g_CameraMode;
+static int sNearer;                     /* (a test: 2 leaves it out of every other picture) */
+static void triangle_cut(const Cut *t)
+{
+    if (sM.m->test && g_CameraMode == 4 && (sNearer < 2 || (sPic & 1))) triangle_part(t, 1);      /* CAMERAMODE_FP */
+    triangle_part(t, 0);
 }
 
 /* one of corners in floats (vertices_float): it has its own, with as many whole textures taken off as there can be */
@@ -2438,5 +2451,6 @@ void gfx_init(void)
     sWideOn = arm_cfg_int("widescreen", 1) && sW * 3 > sH * 4;
     sFill = arm_cfg_int("fillscreen", 1);
     sTexLog = arm_cfg_int("texlog", 0);
+    sNearer = arm_cfg_int("nearer", 1);
     if (arm_cfg_int("hdtextures", 1) && (sHd = hd_open("ge007hd.dat")) != 0) arm_log("hd: %d finer pictures\n", sHd);
 }
