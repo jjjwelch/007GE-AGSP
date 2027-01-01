@@ -51,9 +51,9 @@ static const char *const sDefaultText =
     "cd    = hd+j7\n"
     "cl    = hl+j7\n"
     "cr    = hr+j7\n"
-    "du    = hu\n"
-    "dd    = hd\n"
-    "dl    = hl\n"
-    "dr    = hr\n"
+    "du    = none\n"
+    "dd    = none\n"
+    "dl    = none\n"
+    "dr    = none\n"
     "sel   = none\n"
 ;

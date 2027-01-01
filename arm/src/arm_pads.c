@@ -173,6 +173,7 @@ int arm_pad_read(int n, GePad *p)
     src_stick(s, sMap[s->kind].stick, &x, &y);
     p->x = (int8_t)axis(x);
     p->y = (int8_t)-axis(y);
+    if (s->stock && (act & (PM_CU | PM_CD | PM_CL | PM_CR))) p->x = p->y = 0;      /* its one stick looks and steps aside then, and doesn't walk */
     p->pad = two_stick_buttons(s, act);
     p->two = (uint8_t)two_sticks(s);
     stick_xy(s, 0, &x, &y);
